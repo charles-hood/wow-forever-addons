@@ -34,7 +34,7 @@ if [ "${#names[@]}" -eq 0 ]; then
 fi
 [ "${#names[@]}" -gt 0 ] || die "no addon folders with a matching .toc under $ADDON_SRC"
 
-if pgrep -qf "World of Warcraft Beta" 2>/dev/null; then
+if pgrep -qf "World of Warcraft.app" 2>/dev/null; then
 	echo "note: the game is running. New files and TOC changes need a full restart; Lua edits need /reload."
 fi
 

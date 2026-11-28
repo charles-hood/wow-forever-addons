@@ -21,8 +21,11 @@ import json
 import os
 import sys
 
-DEFAULT_GLOB = "/Applications/World of Warcraft/_classic_beta_/WTF/Account/*/SavedVariables/ForeverProbe.lua"
-CHAR_GLOB = "/Applications/World of Warcraft/_classic_beta_/WTF/Account/*/*/*/SavedVariables/ForeverProbe.lua"
+# Same overrides as scripts/common.sh: WOW_ROOT and WOW_FLAVOR (the beta was _classic_beta_).
+WOW_DIR = os.path.join(os.environ.get("WOW_ROOT", "/Applications/World of Warcraft"),
+                       os.environ.get("WOW_FLAVOR", "_forever_"))
+DEFAULT_GLOB = WOW_DIR + "/WTF/Account/*/SavedVariables/ForeverProbe.lua"
+CHAR_GLOB = WOW_DIR + "/WTF/Account/*/*/*/SavedVariables/ForeverProbe.lua"
 
 
 class LuaParser:

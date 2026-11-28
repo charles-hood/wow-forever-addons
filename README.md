@@ -5,7 +5,8 @@ Lua addons for the World of Warcraft: Forever beta (interface 16001, the Retail
 client actually allows: SavedVariables, secret values in and out of combat,
 range checks, pet happiness, forbidden actions, and a per-addon porting report
 for any third-party addon you drop in. Developed on macOS against the
-client at `/Applications/World of Warcraft/_classic_beta_`, with an offline
+client at `/Applications/World of Warcraft/_forever_` (the beta lived in
+`_classic_beta_`), with an offline
 test harness so addons can be checked without launching the game.
 
 Measured client facts are in [CLAUDE.md](CLAUDE.md) under "Measured on this

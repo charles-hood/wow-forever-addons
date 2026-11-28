@@ -17,7 +17,7 @@ source "$(dirname "$0")/common.sh"
 force=0
 [ "${1:-}" = "--force" ] && force=1
 
-if pgrep -qf "World of Warcraft Beta" 2>/dev/null; then
+if pgrep -qf "World of Warcraft.app" 2>/dev/null; then
 	die "the game is running; quit it first, or the client will overwrite the seed on logout"
 fi
 

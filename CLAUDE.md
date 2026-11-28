@@ -1,9 +1,14 @@
 # wow-forever-addons
 
-Addons for the WoW: Forever beta. Client on this Mac:
-`/Applications/World of Warcraft/_classic_beta_` (AddOns under `Interface/AddOns`,
-saves under `WTF/Account/<account>/`). Launch through Battle.net. The scripts find
-the account folder on their own when there is exactly one; set `WOW_ACCOUNT` otherwise.
+Addons for WoW: Forever (launched; the notes below were measured on the beta).
+Client on this Mac: `/Applications/World of Warcraft/_forever_`, build 1.60.1.71139
+as of 2026-11-28 (AddOns under `Interface/AddOns`, saves under
+`WTF/Account/<account>/`, characters under realm folder `91`). The beta client
+`_classic_beta_` is an empty husk now; `WOW_FLAVOR` selects it if ever needed.
+Launch through Battle.net. The scripts find the account folder on their own when
+there is exactly one; set `WOW_ACCOUNT` otherwise.
+
+Nothing below has been re-measured on the launch build yet.
 
 ## Client facts (from the three reference repos, see README; verify with ForeverProbe)
 

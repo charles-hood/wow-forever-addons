@@ -1,6 +1,6 @@
 # Shared settings for the scripts. Override with environment variables.
 WOW_ROOT="${WOW_ROOT:-/Applications/World of Warcraft}"
-WOW_FLAVOR="${WOW_FLAVOR:-_classic_beta_}"
+WOW_FLAVOR="${WOW_FLAVOR:-_forever_}"
 WOW_DIR="$WOW_ROOT/$WOW_FLAVOR"
 WOW_ADDONS="${WOW_ADDONS:-$WOW_DIR/Interface/AddOns}"
 WOW_WTF="$WOW_DIR/WTF"
