@@ -3,7 +3,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 status=0
-for f in addons/*/*.lua; do
+for f in addons/*/*.lua addons/*/*/*.lua; do
 	if ! luac -p "$f"; then status=1; fi
 done
 echo "luac: $( [ $status -eq 0 ] && echo ok || echo FAILED )"

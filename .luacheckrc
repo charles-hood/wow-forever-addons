@@ -19,6 +19,9 @@ globals = {
   "SLASH_HUNTERHUD2",
   "SLASH_BUFFREMINDER1",
   "SLASH_BUFFREMINDER2",
+  "LevelAdvisorDB",
+  "SLASH_LEVELADVISOR1",
+  "SLASH_LEVELADVISOR2",
 }
 read_globals = {
   "APIDocumentation_LoadUI",

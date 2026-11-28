@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: Level Advisor
+## Notes: Leveling advice for the character you are on: zones for your level, gear slots that need an upgrade. Type /la
+## Author: Charles Hood
+## Version: 0.1.0
+## IconTexture: Interface\Icons\INV_Misc_Map_01
+## SavedVariables: LevelAdvisorDB
+## OptionalDeps: ForeverProbe
+
+Core.lua
+Data\Zones.lua
+Data\Gear.lua
+Snapshot.lua
+Advice\Zones.lua
+Advice\Gear.lua
+UI.lua

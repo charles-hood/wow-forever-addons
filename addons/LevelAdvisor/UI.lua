@@ -1,0 +1,199 @@
+-- LevelAdvisor/UI.lua
+-- The window, the slash command and the events. All numbers are built in full
+-- (snapshot, then every adviser) before anything is drawn.
+
+local ADDON, ns = ...
+
+local WIDTH, PAD = 420, 12
+local COLORS = { good = "66dd66", warn = "ffcc44", bad = "ff6655", info = "bbbbbb", head = "ffffff", title = "33ff99" }
+
+local frame
+local pendingLevel -- level handed in by PLAYER_LEVEL_UP until the client catches up
+
+-- snapshot, then every section; returns the sections in display order
+local function build(only)
+	local current = ns.one(_G.UnitLevel, "player")
+	if pendingLevel and type(current) == "number" and current >= pendingLevel then
+		pendingLevel = nil -- the client has caught up
+	end
+	local snap = ns.Snapshot.take(pendingLevel and { level = pendingLevel } or nil)
+	local sections = {}
+	for _, key in ipairs(ns.SECTIONS) do
+		if only == nil or only == key then
+			local ok, section = pcall(ns.Advice[key], snap)
+			if not ok then
+				section = { title = key, lines = { { tone = "bad", text = "This section failed: " .. tostring(section) } } }
+			end
+			sections[#sections + 1] = section
+		end
+	end
+	return sections, snap
+end
+
+local function record(sections, snap, why)
+	ns.record("advice (%s) for level %s %s in %s", why, snap.level, snap.classFile, snap.zone)
+	for _, section in ipairs(sections) do
+		ns.record("[%s]", section.title)
+		for _, line in ipairs(section.lines) do
+			ns.record("  %s: %s", line.tone, line.text)
+		end
+	end
+	for key, reason in pairs(snap.unresolved) do
+		ns.record("unresolved %s: %s", key, reason)
+	end
+end
+
+local function render(sections)
+	local parts = {}
+	for i, section in ipairs(sections) do
+		if i > 1 then
+			parts[#parts + 1] = " "
+		end
+		parts[#parts + 1] = ("|cff%s%s|r"):format(COLORS.title, section.title)
+		for _, line in ipairs(section.lines) do
+			parts[#parts + 1] = ("|cff%s%s|r"):format(COLORS[line.tone] or COLORS.info, line.text)
+		end
+	end
+	return table.concat(parts, "\n")
+end
+
+local function savePosition()
+	local point, _, _, x, y = frame:GetPoint()
+	if point then
+		ns.db.pos = { point, x, y }
+	end
+end
+
+local function validPosition(pos)
+	return type(pos) == "table" and type(pos[1]) == "string" and type(pos[2]) == "number" and type(pos[3]) == "number"
+end
+
+local function buildFrame()
+	frame = CreateFrame("Frame", "LevelAdvisorFrame", UIParent)
+	frame:SetSize(WIDTH, 300)
+	frame:SetFrameStrata("MEDIUM")
+	frame:SetClampedToScreen(true)
+	frame:SetMovable(true)
+	frame:EnableMouse(true)
+	frame:RegisterForDrag("LeftButton")
+	frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
+	frame:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		savePosition()
+	end)
+	frame.bg = frame:CreateTexture(nil, "BACKGROUND")
+	frame.bg:SetAllPoints()
+	frame.bg:SetColorTexture(0, 0, 0, 0.8)
+	frame.header = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	frame.header:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -PAD)
+	frame.hint = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	frame.hint:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -PAD, -PAD - 2)
+	frame.hint:SetText("/la or Escape closes")
+	frame.body = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	frame.body:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -PAD - 26)
+	frame.body:SetWidth(WIDTH - PAD * 2)
+	frame.body:SetJustifyH("LEFT")
+	frame.body:SetJustifyV("TOP")
+	frame.body:SetWordWrap(true)
+	if validPosition(ns.db.pos) then
+		frame:SetPoint(ns.db.pos[1], UIParent, ns.db.pos[1], ns.db.pos[2], ns.db.pos[3])
+	else
+		frame:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
+	end
+	-- Escape closes it, the way Blizzard's own panels do
+	if type(_G.UISpecialFrames) == "table" then
+		table.insert(_G.UISpecialFrames, "LevelAdvisorFrame")
+	end
+	frame:Hide()
+end
+
+local function refresh(why)
+	local sections, snap = build()
+	frame.header:SetText(("Level %s %s"):format(tostring(snap.level or "?"), snap.className or ""))
+	frame.body:SetText(render(sections))
+	local height = ns.one(frame.body.GetStringHeight, frame.body)
+	frame:SetHeight(PAD * 2 + 30 + ((type(height) == "number" and height > 0) and height or 240))
+	record(sections, snap, why)
+end
+
+local function toggle()
+	if frame:IsShown() then
+		frame:Hide()
+	else
+		refresh("window")
+		frame:Show()
+	end
+end
+
+local function printSection(key)
+	local sections, snap = build(key)
+	for _, section in ipairs(sections) do
+		ns.say(section.title)
+		for _, line in ipairs(section.lines) do
+			print(("  |cff%s%s|r"):format(COLORS[line.tone] or COLORS.info, line.text))
+		end
+	end
+	record(sections, snap, "chat " .. key)
+end
+
+local function help()
+	ns.say("leveling advice for this character")
+	print("  /la            open or close the window")
+	print("  /la zones      where to quest at your level, in chat")
+	print("  /la gear       which slots need an upgrade, in chat")
+end
+
+local function handle(msg)
+	local cmd = string.lower((string.match(msg or "", "^%s*(%S*)")) or "")
+	if cmd == "" then
+		toggle()
+	elseif ns.Advice[cmd] then
+		printSection(cmd)
+	else
+		help()
+	end
+end
+
+SLASH_LEVELADVISOR1 = "/la"
+SLASH_LEVELADVISOR2 = "/leveladvisor"
+SlashCmdList["LEVELADVISOR"] = handle
+ns.handleSlash = handle
+
+------------------------------------------------------------------------
+-- events: capture what must be read now, redraw a moment later
+------------------------------------------------------------------------
+
+local pending = false
+local function scheduleRefresh(why)
+	if pending or not frame or not frame:IsShown() then
+		return
+	end
+	pending = true
+	C_Timer.After(0.5, function()
+		pending = false
+		if frame:IsShown() then
+			refresh(why)
+		end
+	end)
+end
+
+local events = CreateFrame("Frame")
+for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LEVEL_UP", "PLAYER_EQUIPMENT_CHANGED", "ZONE_CHANGED_NEW_AREA" }) do
+	pcall(events.RegisterEvent, events, event)
+end
+events:SetScript("OnEvent", function(_, event, arg1)
+	if event == "ADDON_LOADED" then
+		if arg1 == ADDON then
+			ns.initDb()
+			buildFrame()
+		end
+	elseif event == "PLAYER_LEVEL_UP" then
+		-- UnitLevel still answers the old level here; the event carries the new one
+		if type(arg1) == "number" and not ns.issecret(arg1) then
+			pendingLevel = arg1
+		end
+		scheduleRefresh("level up")
+	else
+		scheduleRefresh(event)
+	end
+end)

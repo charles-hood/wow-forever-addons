@@ -306,6 +306,11 @@ local function newWidget(kind)
 	function w:GetText() return self.text end
 	function w:SetTextColor(r, g, b) self.color = { r, g, b } end
 	function w:SetJustifyH() end
+	function w:SetJustifyV() end
+	function w:SetWordWrap() end
+	function w:SetWidth(a) self.width = a end
+	function w:SetHeight(b) self.height = b end
+	function w:GetStringHeight() local _, n = tostring(self.text):gsub("\n", ""); return (n + 1) * 14 end
 	function w:SetFontObject() end
 	function w:SetFont() end
 	function w:CreateTexture() local t = newWidget("Texture"); self.children[#self.children + 1] = t; return t end
