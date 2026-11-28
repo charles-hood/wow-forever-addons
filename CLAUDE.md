@@ -8,7 +8,8 @@ as of 2026-11-28 (AddOns under `Interface/AddOns`, saves under
 Launch through Battle.net. The scripts find the account folder on their own when
 there is exactly one; set `WOW_ACCOUNT` otherwise.
 
-Nothing below has been re-measured on the launch build yet.
+The launch build was measured on 2026-11-28 (next section but one). Where it
+disagrees with a beta note further down, the launch measurement wins.
 
 ## Client facts (from the three reference repos, see README; verify with ForeverProbe)
 
@@ -27,6 +28,57 @@ Nothing below has been re-measured on the launch build yet.
 - SavedVariables: the kit measured on 2026-09-24 that they were never read back;
   tobarisu reports on 2026-10-06 that they persist. ForeverProbe's login verdict is
   the authority for the current build.
+
+## Measured on the launch build (ForeverProbe `/fp level`, 2026-11-28, build 71139)
+
+One session on a level 20 Human Priest in Redridge, checked against the armory
+page for the same character. `scripts/read-probe.py --level` prints the survey.
+
+- **The beta facts hold.** SavedVariables load on a cold start (account and
+  per-character). Player health and power are secret out of combat, max values
+  plain. Auras read out of combat and throw in combat ("cannot be accessed when
+  secret while tainted"); `C_Secrets.ShouldAurasBeSecret()` is still the gate.
+  The same 14 globals are missing, the same 2 events unknown, `WOW_PROJECT_ID` 18.
+  Zero Lua errors with ForeverProbe and BuffReminder loaded.
+- **Zone level ranges come from the group finder, not the map.**
+  `C_Map.GetMapLevels` answers 0 for all 56 maps. `C_LFGList.GetAvailableActivities()`
+  plus `C_LFGList.GetActivityInfoTable(id)` lists every zone as an activity with
+  `categoryID` 116 and `minLevelSuggestion`/`maxLevelSuggestion` (Redridge 13 to
+  30, Duskwood 18 to 34, Riverglades 33 to 54, Mount Hyjal 55 to 60). Its `mapID`
+  field is the continent (0 Eastern Kingdoms, 1 Kalimdor), not a uiMapID.
+- **Dungeons are the same call with `categoryID` 2**, new ones included
+  (Deadmines 17 to 26, Hall of Thanes 13 to 20, Ruins of Lordaeron 15 to 22,
+  Shadowfang Keep 20 to 30, Excavation Site: Wetlands 26 to 33). Battlegrounds
+  are category 118. `GetLFGDungeonInfo(id)` also answers (ids 1 to 131 odd, new
+  dungeons 3267 to 3275) but gives one level, not a range. `minLevel` is 0 everywhere.
+- **Talents are on the Retail traits path.** `C_SpecializationInfo.GetTalentInfo`
+  returned nothing in three query shapes. `C_ClassTalents.GetActiveConfigID()`
+  gives a config; `C_Traits.GetConfigInfo` one tree (1114 for Priest) with 53
+  nodes; `C_Traits.GetNodeInfo` gives `currentRank`, `maxRanks`, `posX`, `posY`;
+  entry, then definition, then `spellID`, then `C_Spell.GetSpellName` gives the
+  name. Ranks matched the armory exactly (11 points). The three tabs share the
+  tree and separate by `posX` (Discipline near 1620, Shadow near 9080 to 10280).
+  `GetNumUnspentTalents()` answers.
+- **Professions**: `GetProfessions()` returns indices with nil gaps (slots 1, 2
+  and 5 here), so count returns with `select("#")`. `GetProfessionInfo(index)`
+  gives name, skill (3rd), max (4th), skill line (7th). `C_SkillInfo` lists the
+  same skills twice under two ids (Mining 186 and 2946), plus weapon skills.
+- **Gear**: `GetInventoryItemLink` and `C_Item.GetItemInfo(link)` give item
+  level (4th), required level (5th, 0 on many quest rewards), subtype, equip
+  slot; `GetInventoryItemQuality` is plain. Item level is the measure to rank by.
+- **Quests**: `C_QuestLog.GetInfo(i)` gives title, id, level and headers by
+  zone; `C_QuestLog.IsQuestTrivial`, `C_QuestLog.IsComplete` and
+  `C_PlayerInfo.GetContentDifficultyQuestForPlayer` (0 trivial to 4 very hard)
+  are plain. `C_QuestLine.GetAvailableQuestLines` answered an empty list.
+  `C_QuestLog.GetQuestsOnMap(map)` gives quest ids with map coordinates.
+- **Position is plain**: `C_Map.GetPlayerMapPosition(map, "player"):GetXY()`.
+  `C_Map.GetBestMapForUnit` gives the zone map (1433 Redridge) while
+  `GetZoneText()` said "Lakeshire Inn" indoors; use the map name for the zone.
+- `UnitName("player")` is the first name only, not the full two-part name; the realm name is
+  empty; `C_GameRules.GetCurrentGameModeRecordID()` is 15 on Normal.
+  `C_Minimap.GetTrackingInfo(i)` lists Find Herbs and Find Minerals with spell ids.
+- Not checked this session: the BuffReminder Priest icons, and a wand's
+  `PLAYER_SWING` type.
 
 ## Measured on this Mac (ForeverProbe, sessions 1 to 3, 2026-10-10, build 70338)
 
