@@ -27,7 +27,7 @@ local function logContains(s)
 	return false
 end
 
-local FP_FILES = { "Log.lua", "Probe.lua" }
+local FP_FILES = { "Log.lua", "Probe.lua", "Level.lua" }
 
 -- One full client session: files load with the DB global nil, then the client
 -- sets the SavedVariables globals, then ADDON_LOADED, PLAYER_LOGIN, PLAYER_ENTERING_WORLD.
@@ -289,6 +289,131 @@ check(logContains("ammo count 143 -> 140"), "ammo change logged")
 Stub.fire("PLAYER_EQUIPMENT_CHANGED", 0, true)
 Stub.fire("PLAYER_TARGET_CHANGED")
 check(logContains("target changed:"), "target change logged")
+
+------------------------------------------------------------------
+-- /fp level: the leveling survey
+------------------------------------------------------------------
+-- 1. against the bare stub: most calls are missing; nothing may raise
+do
+	local fp = startSession({}, {}, false)
+	fp.handleSlash("level")
+	Stub.runTimers()
+	local lv = ForeverProbeDB.report.level
+	check(type(lv) == "table", "level survey stored with the bare stub")
+	check(lv.zones.status == "GetMapInfo missing", "missing map call reported, got " .. tostring(lv.zones.status))
+	check(lv.talents.grid.shapes.tierColumn.firstError == "missing", "missing talent call reported")
+	check(lv.dungeons.lfgStatus == "missing", "missing dungeon call reported")
+	check(#lv.gear.slots == 20, "all 20 gear slots listed even when empty")
+end
+
+-- 2. with a fixture shaped like a level 20 priest
+do
+	local saved = {}
+	local function set(name, v) saved[name] = _G[name]; _G[name] = v end
+	set("UnitLevel", function() return 20 end)
+	set("UnitClass", function() return "Priest", "PRIEST", 5 end)
+	set("UnitRace", function() return "Human", "Human", 1 end)
+	set("UnitFactionGroup", function() return "Alliance", "Alliance" end)
+	set("GetZoneText", function() return "Redridge Mountains" end)
+	local maps = {
+		[1433] = { mapID = 1433, name = "Redridge Mountains", mapType = 3, parentMapID = 1415 },
+		[1415] = { mapID = 1415, name = "Eastern Kingdoms", mapType = 2, parentMapID = 947 },
+		[947] = { mapID = 947, name = "Azeroth", mapType = 1, parentMapID = 0 },
+		[1436] = { mapID = 1436, name = "Westfall", mapType = 3, parentMapID = 1415 },
+	}
+	set("C_Map", {
+		GetBestMapForUnit = function() return 1433 end,
+		GetMapInfo = function(id) return maps[id] end,
+		GetMapChildrenInfo = function() return { maps[1415], maps[1433], maps[1436] } end,
+		GetMapLevels = function(id)
+			if id == 1433 then return 15, 25, 15, 25 end
+			if id == 1436 then return 10, 20, 10, 20 end
+			return 0, 0, 0, 0
+		end,
+		GetPlayerMapPosition = function() return { GetXY = function() return 0.25, 0.5 end } end,
+	})
+	set("C_SpecializationInfo", {
+		GetTalentInfo = function(q)
+			if q.specializationIndex == 3 and q.tier == 1 and q.column == 2 then
+				return { talentID = 465, name = "Spirit Tap", tier = 1, column = 2, rank = 5, maxRank = 5, known = true, spellID = 15338 }
+			end
+			if q.specializationIndex == 1 and q.tier == 1 and q.column == 2 then
+				return { talentID = 342, name = "Wand Specialization", tier = 1, column = 2, rank = Stub.SECRET, maxRank = 2 }
+			end
+			return nil
+		end,
+		GetSpecialization = function() return nil end,
+		GetSpecializationInfo = function(i) return 250 + i, ({ "Discipline", "Holy", "Shadow" })[i] end,
+	})
+	set("GetNumUnspentTalents", function() return 0 end)
+	set("GetProfessions", function() return 1, 2, nil, nil, 3 end)
+	set("GetProfessionInfo", function(i)
+		local t = { { "Mining", 1, 43, 75, 2, 0, 186, 0 }, { "Herbalism", 2, 50, 75, 2, 0, 182, 0 }, { "Cooking", 3, 1, 75, 1, 0, 185, 0 } }
+		return table.unpack(t[i])
+	end)
+	set("GetInventoryItemLink", function(_, slot) if slot == 16 then return "|cff1eff00|Hitem:2042::::::::20:::::|h[Staff of Westfall]|h|r" end end)
+	local oldItem = _G.C_Item
+	local item = setmetatable({}, { __index = oldItem })
+	item.GetItemInfo = function() return "Staff of Westfall", "link", 2, 24, 19, "Weapon", "Staves", 1, "INVTYPE_2HWEAPON" end
+	item.GetDetailedItemLevelInfo = function() return 24 end
+	set("C_Item", item)
+	set("GetLFGDungeonInfo", function(id)
+		if id == 36 then return "The Deadmines", 1, 0, 15, 25, 20, 17, 23, 0 end
+		if id == 40 then error("bad dungeon") end
+	end)
+	set("C_QuestLog", {
+		GetNumQuestLogEntries = function() return 2, 1 end,
+		GetInfo = function(i)
+			if i == 1 then return { title = "Redridge Mountains", isHeader = true } end
+			return { title = "Blackrock Menace", questID = 20, level = 21, difficultyLevel = 21, suggestedGroup = 0, isHeader = false }
+		end,
+		GetQuestDifficultyLevel = function() return 21 end,
+		IsQuestTrivial = function() return false end,
+		GetAllCompletedQuestIDs = function() return { 1, 2, 3 } end,
+		GetQuestsOnMap = function() return { { questID = 20, x = 0.3, y = 0.4 } } end,
+	})
+	set("C_QuestLine", {
+		RequestQuestLinesForMap = function() end,
+		GetAvailableQuestLines = function() return { { questLineName = "The Missing Diplomat", questLineID = 9, questID = 1274 } } end,
+	})
+
+	local fp = startSession({}, {}, false)
+	fp.handleSlash("level")
+	Stub.time = Stub.time + 3
+	Stub.runTimers()
+	local lv = ForeverProbeDB.report.level
+	check(lv.player.level == 20 and lv.player.classFile == "PRIEST", "player level and class captured")
+	check(lv.player.x == 0.25 and lv.player.y == 0.5, "map position captured")
+	check(lv.zones.topMapID == 947 and lv.zones.count == 3 and lv.zones.withLevels == 2, "zone tree walked and level ranges counted")
+	local shape = lv.talents.grid.shapes.tierColumn
+	check(shape.hits == 2, "two talents found through the tier and column query, got " .. tostring(shape.hits))
+	local wand = shape.talents[1]
+	check(wand.name == "Wand Specialization" and wand.rank == "<secret>", "a secret rank is stored as a marker, got " .. tostring(wand.rank))
+	check(#lv.professions.slots == 3 and lv.professions.slots[1].skill == 43 and lv.professions.slots[2].name == "Herbalism", "profession skills captured across a nil gap")
+	local staff
+	for _, s in ipairs(lv.gear.slots) do if s.slot == 16 then staff = s end end
+	check(staff and staff.name == "Staff of Westfall" and staff.minLevel == 19 and staff.itemLevel == 24, "equipped item level and required level captured")
+	check(#lv.dungeons.lfg == 1 and lv.dungeons.lfg[1].maxLevel == 25, "dungeon level range captured")
+	check(lv.dungeons.lfgFirstError ~= nil, "a throwing dungeon id is recorded, not raised")
+	check(#lv.quests.log == 2 and lv.quests.log[2].difficulty == 21 and lv.quests.completedCount == 3, "quest log captured")
+	check(lv.questLines and #lv.questLines.rows == 1 and lv.questLines.rows[1].questLineName == "The Missing Diplomat", "quest lines read after the delay")
+	check(logContains("zones: ok (3 maps, 2 with a level range)"), "survey summary logged")
+	-- nothing but scalars may reach the saved table
+	local function scalarsOnly(v, depth)
+		if depth > 12 then return false end
+		local t = type(v)
+		if t == "table" then
+			for k, x in pairs(v) do
+				if not scalarsOnly(k, depth + 1) or not scalarsOnly(x, depth + 1) then return false end
+			end
+			return true
+		end
+		return v ~= Stub.SECRET and (t == "string" or t == "number" or t == "boolean")
+	end
+	check(scalarsOnly(lv, 0), "the stored survey holds only plain scalars")
+	Stub.writeSavedVariables("tests/out/ForeverProbeLevel.lua", { ForeverProbeDB = ForeverProbeDB })
+	for name, v in pairs(saved) do _G[name] = v end
+end
 
 io.write(string.format("%d passed, %d failed\n", passed, failed))
 os.exit(failed == 0 and 0 or 1)

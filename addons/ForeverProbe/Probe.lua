@@ -887,6 +887,7 @@ local function menu()
 	print("  /fp port              per-addon porting report: load state, errors by kind, forbidden actions")
 	print("  /fp trace on|off      nil-global tracer for a porting session (taints the UI; /reload after)")
 	print("  /fp watch EVENT | unwatch EVENT|all")
+	print("  /fp level             survey for the leveling adviser: zones, talents, gear, professions, dungeons, quests")
 	print("  /fp log [n]           last n log lines (default 20)")
 	print("  /fp verbose 0..3      chat verbosity (log keeps everything)")
 	print("  /fp scripterrors on|off   the client's own error popups")
@@ -935,6 +936,8 @@ local function handle(msg)
 		end
 	elseif cmd == "secrets" then
 		probe.snapshotSecrets("manual")
+	elseif cmd == "level" then
+		probe.levelSurvey()
 	elseif cmd == "errors" then
 		local sub = string.lower(rest or "")
 		if sub == "on" then

@@ -289,6 +289,100 @@ def summary(db, char_dbs, args):
                 print(f"        {line}")
 
 
+def seq(v):
+    """A Lua array as a Python list, whether the parser gave a list or an int-keyed dict."""
+    if isinstance(v, list):
+        return v
+    if isinstance(v, dict):
+        return [v[k] for k in sorted(k for k in v if isinstance(k, int))]
+    return []
+
+
+def level_report(db, show_all):
+    """The /fp level survey: what the client answered for the leveling adviser."""
+    lv = (db.get("report") or {}).get("level")
+    if not lv:
+        print("no level survey in this file; run /fp level in game, then /reload or log out")
+        return
+    p = lv.get("player") or {}
+    section(f"level survey at {ts(lv.get('at'))}, build {lv.get('build')}")
+    print(f"  {p.get('level')} {p.get('race')} {p.get('class')} ({p.get('faction')}), xp {p.get('xp')}/{p.get('xpMax')} rested {p.get('rested')}, max level {p.get('maxLevel')}, game mode {p.get('gameMode')}")
+    print(f"  zone {p.get('zone')} / {p.get('subZone')}  map {p.get('mapID')} ({p.get('mapStatus')})  position {p.get('positionStatus')} x={p.get('x')} y={p.get('y')}")
+
+    z = lv.get("zones") or {}
+    maps = seq(z.get("maps"))
+    section(f"zones: {z.get('status')}, top map {z.get('topMapID')}, {len(maps)} maps, {z.get('withLevels')} with a level range{', TRUNCATED' if z.get('truncated') else ''}")
+    for m in sorted(maps, key=lambda m: (not isinstance(m.get("min"), (int, float)), m.get("min") or 0, str(m.get("name")))):
+        has = isinstance(m.get("min"), (int, float)) and m.get("min") > 0
+        if has or show_all:
+            print(f"  {str(m.get('min')):>4}-{str(m.get('max')):<4} {m.get('name')}  (map {m.get('mapID')}, type {m.get('mapType')}, parent {m.get('parentMapID')}){' ' + str(m.get('levelStatus')) if m.get('levelStatus') else ''}")
+
+    t = lv.get("talents") or {}
+    section("talents")
+    for k in ("unspent", "earnedPoint", "canUseUI", "currentSpec"):
+        print(f"  {k}: {t.get(k)}")
+    for i, sp in enumerate(seq(t.get("specs")), 1):
+        print(f"  spec {i}: {sp}")
+    for name, shape in ((t.get("grid") or {}).get("shapes") or {}).items():
+        rows = seq(shape.get("talents"))
+        print(f"  grid shape {name}: {shape.get('hits')} talents, first error {shape.get('firstError')}")
+        for r in rows:
+            print(f"      spec {r.get('spec')} tier {r.get('tier')} col {r.get('column')}: {r.get('name')} {r.get('rank')}/{r.get('maxRank')} (talent {r.get('talentID')}, spell {r.get('spellID')}, asked {r.get('qTier')},{r.get('qColumn')})")
+    tr = t.get("traits") or {}
+    nodes = seq(tr.get("nodes"))
+    print(f"  traits: config {tr.get('configID')} ({tr.get('configStatus')}), trees {tr.get('trees')}, {len(nodes)} nodes, unspent {tr.get('hasUnspent')} class {tr.get('classPoints')} spec {tr.get('specPoints')}")
+    for n in nodes:
+        if show_all or (isinstance(n.get("currentRank"), (int, float)) and n.get("currentRank") > 0):
+            print(f"      tree {n.get('treeID')} node {n.get('ID')} at {n.get('posX')},{n.get('posY')}: {n.get('name') or n.get('overrideName')} {n.get('currentRank')}/{n.get('maxRanks')} (spell {n.get('spellID')})")
+
+    pr = lv.get("professions") or {}
+    section(f"professions: GetProfessions {pr.get('getProfessions')}")
+    for sl in seq(pr.get("slots")):
+        print(f"  slot {sl.get('slot')}: {sl.get('name')} {sl.get('skill')}/{sl.get('maxSkill')} (skill line {sl.get('skillLine')}, modifier {sl.get('modifier')}, {sl.get('status')})")
+    print(f"  skill lines: {pr.get('numSkillLines')}")
+    for ln in seq(pr.get("lines")):
+        mark = "#" if ln.get("isHeader") else " "
+        print(f"   {mark} {ln.get('name')} {ln.get('rank')}/{ln.get('maxRank')} (id {ln.get('skillID')})")
+
+    g = lv.get("gear") or {}
+    section(f"gear: average {g.get('average')}")
+    for sl in seq(g.get("slots")):
+        if sl.get("link") is None:
+            print(f"  {sl.get('slot'):>2} {str(sl.get('slotName')):9s} EMPTY{' (' + str(sl.get('linkStatus')) + ')' if sl.get('linkStatus') else ''}")
+        else:
+            print(f"  {sl.get('slot'):>2} {str(sl.get('slotName')):9s} {sl.get('name')}  ilvl {sl.get('itemLevel')} (detailed {sl.get('detailedLevel')}) req {sl.get('minLevel')} quality {sl.get('quality')} {sl.get('subType')} {sl.get('equipLoc')} id {sl.get('itemID')}{' ' + str(sl.get('infoStatus')) if sl.get('infoStatus') else ''}")
+
+    d = lv.get("dungeons") or {}
+    acts, lfg = seq(d.get("activities")), seq(d.get("lfg"))
+    section(f"dungeons: activities {d.get('activitiesStatus')} ({len(acts)}), GetLFGDungeonInfo {d.get('lfgStatus')} ({len(lfg)}), first error {d.get('lfgFirstError')}, level-up {d.get('levelUpStatus')}, unlocked {d.get('unlockedStatus')}, LFD {d.get('canUseLFD')}")
+    for a in acts:
+        print(f"  activity {a.get('activityID')}: {a.get('fullName')}  min {a.get('minLevel')} suggest {a.get('minLevelSuggestion')}-{a.get('maxLevelSuggestion')} players {a.get('maxNumPlayers')} map {a.get('mapID')} category {a.get('categoryID')}")
+    for r in lfg:
+        print(f"  lfg {r.get('id')}: {r.get('name')}  {r.get('minLevel')}-{r.get('maxLevel')} rec {r.get('recLevel')} ({r.get('minRecLevel')}-{r.get('maxRecLevel')}) type {r.get('typeID')}/{r.get('subtypeID')} exp {r.get('expansion')}")
+
+    q = lv.get("quests") or {}
+    section(f"quests: {q.get('entries')} entries, {q.get('numQuests')} quests ({q.get('countStatus')}), completed {q.get('completedCount')} ({q.get('completedStatus')}), trivial range {q.get('trivialRange')}")
+    for e in seq(q.get("log")):
+        if e.get("isHeader"):
+            print(f"  [{e.get('title')}]")
+        else:
+            print(f"      {e.get('level')} (difficulty {e.get('difficulty')}, relative {e.get('relative')}) {e.get('title')}  id {e.get('questID')} group {e.get('suggestedGroup')} trivial {e.get('trivial')} complete {e.get('complete')}")
+    for key, label in (("questLines", "quest lines on this map"), ("questsOnMap", "quests on this map")):
+        blk = lv.get(key)
+        if blk:
+            rows = seq(blk.get("rows"))
+            print(f"  {label}: {blk.get('status')} ({len(rows)})")
+            for r in rows:
+                print(f"      {r}")
+        else:
+            print(f"  {label}: not read (the survey reads them 2 s after /fp level)")
+
+    tk = lv.get("tracking") or {}
+    section(f"minimap tracking: {tk.get('status')} ({tk.get('count')})")
+    for r in seq(tk.get("rows")):
+        print(f"  {r.get('name')} active={r.get('active')} type={r.get('type')} spell={r.get('spellID')}")
+
+
 def port_report(db):
     """Per-addon porting report, built from the errors, actions and tracer data in the DB."""
     rep = db.get("report") or {}
@@ -364,6 +458,7 @@ def main():
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--port", action="store_true")
+    ap.add_argument("--level", action="store_true", help="the /fp level survey (add --all for every map and talent node)")
     args = ap.parse_args()
 
     files = [args.file] if args.file else sorted(glob.glob(DEFAULT_GLOB))
@@ -392,6 +487,9 @@ def main():
     print(f"written: {ts(os.path.getmtime(path))}   size {os.path.getsize(path)} bytes")
     if args.port:
         port_report(db)
+        return
+    if args.level:
+        level_report(db, args.all)
         return
     summary(db, char_dbs, args)
     show_log(db, args)
