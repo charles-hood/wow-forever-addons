@@ -165,9 +165,14 @@ only file that reads the client; `Advice/*.lua` are pure functions tested in
 `Builds/<CLASS>.lua` holds one talent route per class. Plan and phases:
 `~/.claude/plans/zazzy-doodling-hopcroft-of-af622ad9-88f4-4df6-a27c-76a3890cff72.md`.
 
-- In game so far: the zone and gear sections were seen working on 2026-11-28
-  (screenshot matched the offline test). Talents, dungeons, quests and the
-  scrolling window are offline-tested only until Charles confirms them.
+- Confirmed in game 2026-11-28 (build 71139, session 4, zero Lua errors): all
+  five sections draw, the mouse wheel scrolls the window, the talent
+  description comes from `C_Spell.GetSpellDescription`, and the advice logged
+  through ForeverProbe matches the offline tests. Not yet seen: the level-up
+  chat line, and any class other than Priest.
+- `C_EncounterJournal.GetDungeonEntrancesForMap` answers an empty list for all
+  56 maps, so dungeon locations stay in `Data/Dungeons.lua` (Classic Era
+  geography, Theoretical).
 - The Priest build was chosen by analysis (reasons in the file header). The
   other eight are the Finsemble model's routes as published, unchecked against
   the client; `/fp level` on a character of the class records its tree.
