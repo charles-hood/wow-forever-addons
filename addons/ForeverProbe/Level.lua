@@ -534,6 +534,11 @@ function probe.levelSurvey()
 	level.quests = guarded("quests", surveyQuests)
 	level.tracking = guarded("tracking", surveyTracking)
 	d.report.level = level
+	-- also kept per character, so surveying a second character does not
+	-- replace the first (scripts/export-tree.py reads these)
+	if type(_G.ForeverProbeCharDB) == "table" then
+		_G.ForeverProbeCharDB.level = level
+	end
 
 	local p, z, t = level.player, level.zones, level.talents
 	ns.info(SRC, "player: level %s %s %s, zone %s (map %s), position %s", p.level, p.race, p.class, p.zone, p.mapID, p.positionStatus or "not asked")

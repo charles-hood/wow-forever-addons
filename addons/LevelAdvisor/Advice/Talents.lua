@@ -50,10 +50,6 @@ function ns.Advice.talents(snap)
 		return out
 	end
 	out.title = "Next talent point (" .. build.name .. ")"
-	if level < build.firstLevel then
-		add("info", ("Talents start at level %d."):format(build.firstLevel))
-		return out
-	end
 	local talents = snap.talents
 	if type(talents) ~= "table" or type(talents.byName) ~= "table" or next(talents.byName) == nil then
 		add("info", "Unresolved: " .. (snap.unresolved.talents or "talents not readable"))
@@ -83,6 +79,16 @@ function ns.Advice.talents(snap)
 	if #stale > 0 then
 		table.sort(stale)
 		add("bad", "Build out of date: not in the talent tree: " .. table.concat(stale, ", ") .. ".")
+		if build.source then
+			add("info", "Source: " .. build.source .. ".")
+		end
+		return out
+	end
+
+	-- below the first talent level the build has still been checked against
+	-- the tree above, so a low character of any class validates its build
+	if level < build.firstLevel then
+		add("info", ("Talents start at level %d. First point: %s."):format(build.firstLevel, steps[1] and steps[1].talent or "?"))
 		if build.source then
 			add("info", "Source: " .. build.source .. ".")
 		end

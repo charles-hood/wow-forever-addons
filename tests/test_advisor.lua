@@ -406,6 +406,60 @@ local n, tabs = legal(route, "priest")
 check(n == 51 and tabs[1] == 17 and tabs[2] == 3 and tabs[3] == 31 and route[51].level == 60, "the route is 51 legal points ending 17/3/31 at level 60")
 check(route[12].talent == "Shadow Focus" and route[12].level == 21 and route[33].talent == "Shadowform" and route[33].level == 42, "Shadow Focus at 21 and Shadowform at 42 with no respec")
 
+-- every class whose tree has been surveyed (tests/fixtures/<class>_tree.lua,
+-- written by scripts/export-tree.py): the build's names exist, no talent
+-- goes over its maximum rank, and every step passes the tier gates. Tabs
+-- are the three groups of x positions; rows are 600 apart from the top.
+local function checkAgainstTree(class)
+	local f = io.open("tests/fixtures/" .. class:lower() .. "_tree.lua")
+	if not f then return false end
+	f:close()
+	local nodes = dofile("tests/fixtures/" .. class:lower() .. "_tree.lua")
+	local xs, seen, top = {}, {}, math.huge
+	for _, nd in ipairs(nodes) do
+		if nd.y < 10000 then
+			if not seen[nd.x] then seen[nd.x] = true; xs[#xs + 1] = nd.x end
+			top = math.min(top, nd.y)
+		end
+	end
+	table.sort(xs)
+	local gaps = {}
+	for i = 2, #xs do gaps[#gaps + 1] = { at = xs[i], size = xs[i] - xs[i - 1] } end
+	table.sort(gaps, function(a, b) return a.size > b.size end)
+	local cut1, cut2 = math.min(gaps[1].at, gaps[2].at), math.max(gaps[1].at, gaps[2].at)
+	local pos = {}
+	for _, nd in ipairs(nodes) do if nd.y < 10000 then pos[nd.name] = nd end end
+	local b = adv.Data.builds[class]
+	local steps = adv.Advice.talentPlan(b, false)
+	local spent, ranks, problems = { 0, 0, 0 }, {}, {}
+	for i, step in ipairs(steps) do
+		local nd = pos[step.talent]
+		if not nd then
+			problems[#problems + 1] = "unknown talent " .. step.talent
+		else
+			local tabIndex = nd.x < cut1 and 1 or (nd.x < cut2 and 2 or 3)
+			local row = math.floor((nd.y - top) / 600 + 0.5)
+			ranks[step.talent] = (ranks[step.talent] or 0) + 1
+			if spent[tabIndex] < row * 5 then
+				problems[#problems + 1] = ("step %d (level %d) %s needs %d points in its tab, has %d"):format(i, step.level, step.talent, row * 5, spent[tabIndex])
+			end
+			if ranks[step.talent] > nd.max then
+				problems[#problems + 1] = step.talent .. " over its maximum rank " .. nd.max
+			end
+			spent[tabIndex] = spent[tabIndex] + 1
+		end
+	end
+	check(#problems == 0, class .. " build against the surveyed tree: " .. table.concat(problems, "; "))
+	return true
+end
+local surveyed = {}
+for class in pairs(adv.Data.builds) do
+	if checkAgainstTree(class) then surveyed[#surveyed + 1] = class end
+end
+table.sort(surveyed)
+check(#surveyed >= 2, "builds checked against surveyed trees: " .. table.concat(surveyed, ", "))
+io.stderr:write("builds checked against a surveyed tree: " .. table.concat(surveyed, ", ") .. "\n")
+
 -- a build with a respec still works (no shipped build has one now)
 local RESPEC = { name = "test", firstLevel = 10, respecLevel = 40, respecMarker = "Shadowform", respecSummary = "all in",
 	early = { { "Spirit Tap", 5 } }, respec = { { "Spirit Tap", 5 }, { "Shadowform", 1 } }, late = { { "Darkness", 2 } } }
@@ -428,7 +482,9 @@ check(has(t, "Unresolved: no active talent config"), "no talent config is unreso
 t = talentsFor({ level = 20, ranks = AT20, dropTalent = "Mind Flay" })
 check(has(t, "bad|Build out of date: not in the talent tree: Mind Flay."), "a talent missing from the client marks the build out of date")
 t = talentsFor({ level = 8, ranks = {} })
-check(has(t, "Talents start at level 10."), "below level 10")
+check(has(t, "info|Talents start at level 10. First point: Wand Specialization."), "below level 10 the first point is named\n" .. texts(t))
+t = talentsFor({ level = 8, ranks = {}, dropTalent = "Mind Flay" })
+check(has(t, "bad|Build out of date: not in the talent tree: Mind Flay."), "and the build is still checked against the tree below level 10")
 check(has(adv.Advice.talents({ level = 20, classFile = "MONK", className = "Monk", unresolved = {} }), "No build for Monk yet."), "a class without a build file says so")
 
 -- every class has a build file with one point per level and no gaps

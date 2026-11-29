@@ -174,8 +174,13 @@ only file that reads the client; `Advice/*.lua` are pure functions tested in
   56 maps, so dungeon locations stay in `Data/Dungeons.lua` (Classic Era
   geography, Theoretical).
 - The Priest build was chosen by analysis (reasons in the file header). The
-  other eight are the Finsemble model's routes as published, unchecked against
-  the client; `/fp level` on a character of the class records its tree.
+  other eight are the Finsemble model's routes as published. Checked against
+  the client's real tree (names, rank caps, tier gates) so far: Priest and
+  Rogue. To check another class: log in on a character of it (any level),
+  `/fp level`, log out, then `python3 -I scripts/export-tree.py` and
+  `tests/run.sh`; the test walks every build that has a fixture in
+  `tests/fixtures/`. Surveys are kept per character since 2026-11-28 (before
+  that each one replaced the last, which lost the Paladin and Hunter trees).
 - Phase 4 (gathering) confirmed in game 2026-11-28 (session 6, zero errors):
   `Gather.lua` recorded Earthroot, Mageroyal and Copper Vein in Redridge with
   skill, position and skill-ups into `LevelAdvisorDB.gather`.

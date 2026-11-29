@@ -387,6 +387,7 @@ do
 	Stub.runTimers()
 	local lv = ForeverProbeDB.report.level
 	check(lv.player.level == 20 and lv.player.classFile == "PRIEST", "player level and class captured")
+	check(ForeverProbeCharDB.level == lv, "the survey is also kept in the per-character file")
 	check(lv.player.x == 0.25 and lv.player.y == 0.5, "map position captured")
 	check(#lv.zones.entrances == 1 and lv.zones.entrances[1].name == "The Deadmines" and lv.zones.entrances[1].mapName == "Westfall" and lv.zones.entrances[1].x == 0.42, "dungeon entrances recorded with their zone and position")
 	check(lv.zones.topMapID == 947 and lv.zones.count == 3 and lv.zones.withLevels == 2, "zone tree walked and level ranges counted")
