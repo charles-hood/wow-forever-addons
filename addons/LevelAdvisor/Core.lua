@@ -82,6 +82,7 @@ end
 
 local DEFAULTS = {
 	pos = nil,    -- { point, x, y }
+	tab = nil,    -- the window tab last shown
 	gather = nil, -- what the character has gathered; see Gather.lua
 }
 

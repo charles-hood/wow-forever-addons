@@ -9,7 +9,20 @@ local MAX_BODY = 560 -- taller advice scrolls with the mouse wheel
 local WHEEL_STEP = 60
 local COLORS = { good = "66dd66", warn = "ffcc44", bad = "ff6655", info = "bbbbbb", head = "ffffff", title = "33ff99" }
 
+-- one tab per section, plus "all"; the label is what the tab button shows
+local TABS = {
+	{ key = "all", label = "All" },
+	{ key = "talents", label = "Talents" },
+	{ key = "zones", label = "Zones" },
+	{ key = "dungeons", label = "Dungeons" },
+	{ key = "quests", label = "Quests" },
+	{ key = "gathering", label = "Gather" },
+	{ key = "gear", label = "Gear" },
+}
+local TAB_H, TAB_GAP = 18, 4
+
 local frame
+local tab = "all" -- the tab on show; remembered in the saved settings
 local pendingLevel -- level handed in by PLAYER_LEVEL_UP until the client catches up
 
 -- snapshot, then every section; returns the sections in display order
@@ -96,9 +109,27 @@ local function buildFrame()
 	frame.hint = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	frame.hint:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -PAD, -PAD - 2)
 	frame.hint:SetText("/la or Escape closes")
+	-- a row of tabs: plain buttons, no template
+	frame.tabs = {}
+	local x = PAD
+	for _, t in ipairs(TABS) do
+		local b = CreateFrame("Button", nil, frame)
+		local w = #t.label * 7 + 12
+		b:SetSize(w, TAB_H)
+		b:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -PAD - 24)
+		b.bg = b:CreateTexture(nil, "BACKGROUND")
+		b.bg:SetAllPoints()
+		b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
+		b.text:SetText(t.label)
+		b.key = t.key
+		b:SetScript("OnClick", function() ns.showTab(t.key) end)
+		frame.tabs[#frame.tabs + 1] = b
+		x = x + w + TAB_GAP
+	end
 	-- the advice sits in a scroll frame: plain ScrollFrame calls, no template
 	frame.scroll = CreateFrame("ScrollFrame", nil, frame)
-	frame.scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -PAD - 26)
+	frame.scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -PAD - 24 - TAB_H - 8)
 	frame.scroll:SetSize(WIDTH - PAD * 2, MAX_BODY)
 	frame.content = CreateFrame("Frame", nil, frame.scroll)
 	frame.content:SetSize(WIDTH - PAD * 2, MAX_BODY)
@@ -128,9 +159,19 @@ local function buildFrame()
 end
 
 local function refresh(why)
-	local sections, snap = build()
+	local sections, snap = build(tab ~= "all" and tab or nil)
 	frame.header:SetText(("Level %s %s"):format(tostring(snap.level or "?"), snap.className or ""))
+	if #sections == 0 then
+		sections = { { title = "Nothing here", lines = { { tone = "info", text = "Nothing to say about this for this character." } } } }
+	end
 	frame.body:SetText(render(sections))
+	for _, b in ipairs(frame.tabs) do
+		if b.key == tab then
+			b.bg:SetColorTexture(0.2, 0.6, 0.4, 0.9)
+		else
+			b.bg:SetColorTexture(0.25, 0.25, 0.25, 0.8)
+		end
+	end
 	local height = ns.one(frame.body.GetStringHeight, frame.body)
 	height = (type(height) == "number" and height > 0) and height or 240
 	frame.bodyHeight = height
@@ -138,21 +179,28 @@ local function refresh(why)
 	frame.content:SetHeight(height)
 	frame.scroll:SetHeight(shown)
 	frame.scroll:SetVerticalScroll(0)
-	frame:SetHeight(PAD * 2 + 30 + shown)
+	frame:SetHeight(PAD * 2 + 30 + TAB_H + 6 + shown)
 	frame.hint:SetText(height > MAX_BODY and "mouse wheel scrolls; /la or Escape closes" or "/la or Escape closes")
 	-- only what the player asked for is written to the probe log; refreshes
 	-- driven by events would flood it
 	if why == "window" then
-		record(sections, snap, why)
+		record(sections, snap, "window " .. tab)
 	end
+end
+
+-- Open the window on one tab (or switch to it when already open).
+function ns.showTab(key)
+	tab = key
+	ns.db.tab = key
+	refresh("window")
+	frame:Show()
 end
 
 local function toggle()
 	if frame:IsShown() then
 		frame:Hide()
 	else
-		refresh("window")
-		frame:Show()
+		ns.showTab(tab)
 	end
 end
 
@@ -172,25 +220,34 @@ end
 
 local function help()
 	ns.say("leveling advice for this character")
-	print("  /la            open or close the window")
-	print("  /la talents    the next talent point, in chat")
-	print("  /la zones      where to quest at your level, in chat")
-	print("  /la dungeons   dungeons for your level, in chat")
-	print("  /la quests     quest log triage, in chat")
-	print("  /la gather     where your gathering skills still go up, in chat")
-	print("  /la gear       which slots need an upgrade, in chat")
+	print("  /la            open or close the window (click a tab for one section)")
+	print("  /la all        the window with every section")
+	print("  /la talents    the window on the next talent point")
+	print("  /la zones      the window on where to quest at your level")
+	print("  /la dungeons   the window on dungeons for your level")
+	print("  /la quests     the window on quest log triage")
+	print("  /la gather     the window on where your gathering skills still go up")
+	print("  /la gear       the window on which slots need an upgrade")
+	print("  add \"chat\" to print a section in chat instead: /la gear chat")
 end
 
 local function handle(msg)
-	local cmd = string.lower((string.match(msg or "", "^%s*(%S*)")) or "")
+	local cmd, how = string.match(string.lower(msg or ""), "^%s*(%S*)%s*(%S*)")
+	if cmd == "gather" then
+		cmd = "gathering"
+	end
+	local isTab = false
+	for _, t in ipairs(TABS) do
+		isTab = isTab or t.key == cmd
+	end
 	if cmd == "" then
 		toggle()
-	elseif cmd == "gather" then
-		printSection("gathering")
-	elseif type(ns.Advice[cmd]) == "function" and cmd ~= "talentPlan" and cmd ~= "gatherNodes" then
+	elseif not isTab then
+		help()
+	elseif how == "chat" and cmd ~= "all" then
 		printSection(cmd)
 	else
-		help()
+		ns.showTab(cmd)
 	end
 end
 
@@ -225,6 +282,11 @@ events:SetScript("OnEvent", function(_, event, arg1)
 	if event == "ADDON_LOADED" then
 		if arg1 == ADDON then
 			ns.initDb()
+			for _, t in ipairs(TABS) do
+				if t.key == ns.db.tab then
+					tab = t.key -- reopen on the tab last used
+				end
+			end
 			buildFrame()
 		end
 	elseif event == "PLAYER_LEVEL_UP" then

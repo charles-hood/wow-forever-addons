@@ -251,10 +251,10 @@ check(frame.body.text:find("Next talent point", 1, true) and frame.body.text:fin
 check(frame.height > 300 and frame.scroll.scrollChild == frame.content, "window height follows the text, inside a scroll frame")
 ns.handleSlash("")
 check(not frame:IsShown(), "/la again closes it")
-ns.handleSlash("gear")
+ns.handleSlash("gear chat")
 check(printed("Gear to upgrade") and printed("Waist: Calico Belt"), "/la gear prints to chat")
 ns.handleSlash("nonsense")
-check(printed("/la zones"), "an unknown command prints help")
+check(printed("/la zones      the window on where to quest"), "an unknown command prints help")
 
 -- level up: the event's level wins until the client catches up
 ns.handleSlash("")
@@ -332,7 +332,7 @@ check(frame.body.text:find("This section failed", 1, true) and frame.body.text:f
 local logged = {}
 ns, frame = startSession(nil)
 _G.ForeverProbe = { debug = function(src, fmt, ...) logged[#logged + 1] = src .. " " .. string.format(fmt, ...) end }
-ns.handleSlash("zones")
+ns.handleSlash("zones chat")
 check(#logged > 5 and logged[1]:find("LA advice (chat zones) for level 20 PRIEST in Redridge Mountains", 1, true), "advice recorded through ForeverProbe: " .. tostring(logged[1]))
 _G.ForeverProbe = nil
 
@@ -475,7 +475,7 @@ Stub.time = Stub.time + 3
 Stub.runTimers()
 check(printed("Spend now: Shadow Focus (to 3/5)  (/la for more)"), "level up prints the point to spend")
 check(not lf:IsShown(), "and does not open the window")
-la.handleSlash("talents")
+la.handleSlash("talents chat")
 check(printed("Next talent point (Shadow leveling: wand opening, Shadowform at 42, no respec)"), "/la talents prints the section")
 -- a section whose file did not load is skipped, not shown as a failure
 la.Advice.talents = nil
@@ -539,8 +539,8 @@ check(dframe.scroll.vscroll == 340, "scrolling stops at the end, got " .. tostri
 dframe.scroll.scripts.OnMouseWheel(dframe.scroll, 20)
 check(dframe.scroll.vscroll == 0, "and at the top")
 dn.handleSlash("")
-dn.handleSlash("quests")
-dn.handleSlash("dungeons")
+dn.handleSlash("quests chat")
+dn.handleSlash("dungeons chat")
 check(printed("Turn in (2): Raven Hill, The Hermit.") and printed("Deadmines (17 to 26, Westfall): a good fit, 2 quests in your log"), "/la quests and /la dungeons print to chat")
 
 ------------------------------------------------------------------
@@ -577,8 +577,8 @@ check(gn.Advice.gathering(gn.Snapshot.take()) == nil, "no gathering profession, 
 gn.handleSlash("")
 check(not gframe.body.text:find("Where to gather", 1, true) and gframe.body.text:find("Gear to upgrade", 1, true), "and the window simply leaves it out")
 gn.handleSlash("")
-gn.handleSlash("gather")
-check(printed("nothing to say about gathering for this character"), "/la gather says so in chat")
+gn.handleSlash("gather chat")
+check(printed("nothing to say about gathering for this character"), "/la gather chat says so in chat")
 
 -- the recorder: store functions first, without events
 local db = {}
@@ -652,6 +652,41 @@ ga = gn.Advice.gathering(gn.Snapshot.take())
 check(has(ga, "Copper Vein (needs 1, usually, seen)") and has(ga, "Next at 65: Tin Vein"), "the advice marks what has been seen\n" .. texts(ga))
 PROFS[2][2] = 43
 spell.GetSpellName = oldName
+
+------------------------------------------------------------------
+-- F. tabs
+------------------------------------------------------------------
+gatherWorld()
+local tn, tf = startSession(nil)
+check(#tf.tabs == 7 and tf.tabs[1].text.text == "All" and tf.tabs[6].text.text == "Gather", "seven tab buttons")
+tn.handleSlash("gather")
+check(tf:IsShown() and tf.body.text:find("Where to gather", 1, true) and not tf.body.text:find("Gear to upgrade", 1, true), "/la gather opens the window on the gathering tab alone")
+check(tf.tabs[6].bg.color[2] == 0.6 and tf.tabs[1].bg.color[2] == 0.25, "the active tab is highlighted")
+check(LevelAdvisorDB.tab == "gathering", "the tab is remembered")
+tn.handleSlash("gear")
+check(tf:IsShown() and tf.body.text:find("Gear to upgrade", 1, true) and not tf.body.text:find("Where to gather", 1, true), "a second section command switches tabs and keeps the window open")
+tf.tabs[5].scripts.OnClick(tf.tabs[5])
+check(tf.body.text:find("Quest log", 1, true) and not tf.body.text:find("Gear to upgrade", 1, true), "clicking a tab shows that section")
+tf.tabs[1].scripts.OnClick(tf.tabs[1])
+check(tf.body.text:find("Next talent point", 1, true) and tf.body.text:find("Gear to upgrade", 1, true), "the All tab shows everything")
+tn.handleSlash("")
+check(not tf:IsShown(), "/la closes it")
+tn.handleSlash("quests")
+tn.handleSlash("")
+tn.handleSlash("")
+check(tf:IsShown() and tf.body.text:find("Quest log", 1, true) and not tf.body.text:find("Dungeons\n", 1, true), "/la reopens on the tab last used")
+-- the remembered tab survives a restart; a stale value falls back to All
+local _, tf2 = startSession({ tab = "dungeons" })
+SlashCmdList["LEVELADVISOR"]("")
+check(tf2.body.text:find("In range at level 20", 1, true) and not tf2.body.text:find("Quest log", 1, true), "the saved tab is restored")
+startSession({ tab = "nonsense" })
+SlashCmdList["LEVELADVISOR"]("")
+check(_G.LevelAdvisorFrame.body.text:find("Gear to upgrade", 1, true) and _G.LevelAdvisorFrame.body.text:find("Next talent point", 1, true), "an unknown saved tab falls back to All")
+-- a tab with nothing to say, on a character with no gathering profession
+gatherWorld({ professions = { [3] = { "Cooking", 1, 75, 185 } } })
+startSession(nil)
+SlashCmdList["LEVELADVISOR"]("gather")
+check(_G.LevelAdvisorFrame.body.text:find("Nothing to say about this for this character.", 1, true), "an empty tab says so")
 
 io.write(string.format("%d passed, %d failed\n", passed, failed))
 os.exit(failed == 0 and 0 or 1)
