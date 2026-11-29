@@ -11,7 +11,9 @@ test harness so addons can be checked without launching the game.
 
 Measured client facts are in [CLAUDE.md](CLAUDE.md) under "Measured on this
 Mac". Addons: **HunterHUD** (dead zone and range light, ammo counter),
-**BuffReminder** (missing self-buffs, pet, pet food, Aspect), **ForeverProbe**
+**BuffReminder** (missing self-buffs, pet, pet food, Aspect), **LevelAdvisor**
+(`/la`: the next talent point from a per-class build, zones and dungeons for
+your level, quest log triage, gear slots that trail your level), **ForeverProbe**
 and **HunterProbe** (the measurement tools).
 
 The first two addons are probes. They exist to answer, from the live client, the

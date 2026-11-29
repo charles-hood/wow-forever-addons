@@ -172,6 +172,48 @@ local function readTalents(snap)
 	end
 end
 
+-- The quest log, one row per quest, with the zone header it sits under.
+local function readQuests(snap)
+	snap.quests = {}
+	local log = _G.C_QuestLog
+	if type(log) ~= "table" then
+		snap.unresolved.quests = "C_QuestLog missing"
+		return
+	end
+	local n = ns.one(log.GetNumQuestLogEntries)
+	if type(n) ~= "number" then
+		snap.unresolved.quests = "quest log size not readable"
+		return
+	end
+	local playerInfo = _G.C_PlayerInfo
+	local header
+	for i = 1, n do
+		local info = ns.one(log.GetInfo, i)
+		if ns.field(info, "isHeader") == true then
+			header = ns.field(info, "title")
+		else
+			local id = ns.field(info, "questID")
+			local title = ns.field(info, "title")
+			if type(id) == "number" and type(title) == "string" and ns.field(info, "isHidden") ~= true then
+				-- Theoretical: GetQuestTagInfo is in the API dump but was not in the
+				-- survey; the dungeon's own log header is the measured signal
+				local tag = ns.one(log.GetQuestTagInfo, id)
+				snap.quests[#snap.quests + 1] = {
+					id = id,
+					title = title,
+					level = ns.field(info, "level"),
+					group = ns.field(info, "suggestedGroup"),
+					zone = header,
+					complete = ns.one(log.IsComplete, id) == true,
+					trivial = ns.one(log.IsQuestTrivial, id) == true,
+					relative = playerInfo and ns.one(playerInfo.GetContentDifficultyQuestForPlayer, id) or nil,
+					tag = ns.field(tag, "tagName"),
+				}
+			end
+		end
+	end
+end
+
 -- overrides lets an event hand in what it knows before the client catches up
 -- (PLAYER_LEVEL_UP fires before UnitLevel changes).
 function Snapshot.take(overrides)
@@ -191,6 +233,7 @@ function Snapshot.take(overrides)
 	readActivities(snap)
 	readGear(snap)
 	readTalents(snap)
+	readQuests(snap)
 	return snap
 end
 

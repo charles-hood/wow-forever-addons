@@ -307,6 +307,10 @@ local function newWidget(kind)
 	function w:SetTextColor(r, g, b) self.color = { r, g, b } end
 	function w:SetJustifyH() end
 	function w:SetJustifyV() end
+	function w:SetScrollChild(c) self.scrollChild = c end
+	function w:EnableMouseWheel() end
+	function w:SetVerticalScroll(v) self.vscroll = v end
+	function w:GetVerticalScroll() return self.vscroll or 0 end
 	function w:SetWordWrap() end
 	function w:SetWidth(a) self.width = a end
 	function w:SetHeight(b) self.height = b end

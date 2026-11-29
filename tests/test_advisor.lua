@@ -17,7 +17,7 @@ local function check(cond, msg)
 	end
 end
 
-local FILES = { "Core.lua", "Data/Zones.lua", "Data/Gear.lua", "Builds/DRUID.lua", "Builds/HUNTER.lua", "Builds/MAGE.lua", "Builds/PALADIN.lua", "Builds/PRIEST.lua", "Builds/ROGUE.lua", "Builds/SHAMAN.lua", "Builds/WARLOCK.lua", "Builds/WARRIOR.lua", "Snapshot.lua", "Advice/Talents.lua", "Advice/Zones.lua", "Advice/Gear.lua", "UI.lua" }
+local FILES = { "Core.lua", "Data/Zones.lua", "Data/Gear.lua", "Builds/DRUID.lua", "Builds/HUNTER.lua", "Builds/MAGE.lua", "Builds/PALADIN.lua", "Builds/PRIEST.lua", "Builds/ROGUE.lua", "Builds/SHAMAN.lua", "Builds/WARLOCK.lua", "Builds/WARRIOR.lua", "Snapshot.lua", "Advice/Talents.lua", "Advice/Zones.lua", "Advice/Dungeons.lua", "Advice/Quests.lua", "Advice/Gear.lua", "UI.lua" }
 local TREE = dofile("tests/fixtures/priest_tree.lua")
 
 -- name, min, max, continent, category (116 zone, 2 dungeon, 118 battleground)
@@ -40,6 +40,32 @@ local ACTIVITIES = {
 	{ "Thousand Needles", 23, 40, 1, 116 },
 	{ "Deadmines", 17, 26, 36, 2 },
 	{ "Shadowfang Keep", 20, 30, 33, 2 },
+}
+
+-- The real quest log at level 20 (2026-11-28), cut down: header rows have no
+-- id; then title, id, level, relative difficulty, complete, trivial.
+local QUESTS = {
+	{ "Duskwood" },
+	{ "Raven Hill", 163, 20, 2, true },
+	{ "The Hermit", 165, 25, 4, true },
+	{ "Gnomeregan" },
+	{ "Gyrodrillmatic Excavationators", 2928, 30, 4 },
+	{ "Loch Modan" },
+	{ "Thelsamar Blood Sausages", 418, 11, 0, false, true },
+	{ "Resupplying the Excavation", 273, 15, 1 },
+	{ "Redridge Mountains" },
+	{ "The Lost Tools", 125, 16, 1 },
+	{ "Redridge Goulash", 92, 18, 2 },
+	{ "Blackrock Menace", 20, 21, 2 },
+	{ "Solomon's Law", 91, 23, 3 },
+	{ "WANTED: Lieutenant Fangore", 180, 26, 4 },
+	{ "Stormwind City" },
+	{ "Rethban Ore", 347, 24, 3 },
+	{ "The Deadmines" },
+	{ "Collecting Memories", 168, 18, 2 },
+	{ "Oh Brother...", 167, 20, 2 },
+	{ "Westfall" },
+	{ "Goretusk Liver Pie", 22, 12, 0, false, true },
 }
 
 -- slot -> name, quality, itemLevel, minLevel, subType, equipLoc
@@ -101,6 +127,20 @@ local function install()
 	_G.C_Item = item
 	_G.UISpecialFrames = {}
 
+	local qById = {}
+	for _, q in ipairs(world.quests or {}) do if q[2] then qById[q[2]] = q end end
+	_G.C_QuestLog = {
+		GetNumQuestLogEntries = function() return #(world.quests or {}), 0 end,
+		GetInfo = function(i)
+			local q = world.quests[i]
+			if not q[2] then return { title = q[1], isHeader = true } end
+			return { title = q[1], questID = q[2], level = q[3], suggestedGroup = 0, isHeader = false, isHidden = false }
+		end,
+		IsComplete = function(id) return qById[id][5] == true end,
+		IsQuestTrivial = function(id) return qById[id][6] == true end,
+	}
+	_G.C_PlayerInfo = { GetContentDifficultyQuestForPlayer = function(id) if world.noRelative then return nil end return qById[id][4] end }
+
 	-- talents: the real tree, with the ranks the test world sets by name
 	local byNode, byEntry, byDef = {}, {}, {}
 	for _, n in ipairs(TREE) do byNode[n.id], byEntry[n.entry], byDef[n.def] = n, n, n end
@@ -160,7 +200,7 @@ end
 ------------------------------------------------------------------
 -- A. the level 20 priest in Redridge
 ------------------------------------------------------------------
-world = { level = 20, faction = "Alliance", mapID = 9001, activities = ACTIVITIES, gear = GEAR }
+world = { level = 20, faction = "Alliance", mapID = 9001, activities = ACTIVITIES, gear = GEAR, quests = QUESTS }
 local ns, frame = startSession(nil)
 check(frame ~= nil and not frame:IsShown(), "window exists and starts hidden")
 check(_G.UISpecialFrames[1] == "LevelAdvisorFrame", "Escape closes the window")
@@ -197,8 +237,8 @@ check(has(g, "good|7 slots are fine for level 20 (item level 18 or better)."), "
 ns.handleSlash("")
 check(frame:IsShown(), "/la opens the window")
 check(frame.header.text == "Level 20 Priest", "header text, got " .. tostring(frame.header.text))
-check(frame.body.text:find("Next talent point", 1, true) and frame.body.text:find("Where to quest", 1, true) and frame.body.text:find("Gear to upgrade", 1, true), "all three sections drawn")
-check(frame.height > 300, "window height follows the text")
+check(frame.body.text:find("Next talent point", 1, true) and frame.body.text:find("Where to quest", 1, true) and frame.body.text:find("Dungeons", 1, true) and frame.body.text:find("Quest log", 1, true) and frame.body.text:find("Gear to upgrade", 1, true), "all five sections drawn")
+check(frame.height > 300 and frame.scroll.scrollChild == frame.content, "window height follows the text, inside a scroll frame")
 ns.handleSlash("")
 check(not frame:IsShown(), "/la again closes it")
 ns.handleSlash("gear")
@@ -431,6 +471,67 @@ check(printed("Next talent point (Shadow leveling: wand opening, Shadowform at 4
 la.Advice.talents = nil
 la.handleSlash("")
 check(not lf.body.text:find("failed", 1, true) and lf.body.text:find("Where to quest", 1, true), "a missing section is skipped")
+
+------------------------------------------------------------------
+-- D. dungeons and the quest log
+------------------------------------------------------------------
+local MORE = { { "Blackfathom Deeps", 24, 32, 48, 2 }, { "Gnomeregan", 29, 38, 90, 2 }, { "Hall of Thanes", 13, 20, 3065, 2 },
+	{ "Scarlet Monastery - Graveyard", 30, 38, 189, 2 }, { "Scholomance", 58, 60, 289, 2 } }
+local ALL = {}
+for _, a in ipairs(ACTIVITIES) do ALL[#ALL + 1] = a end
+for _, a in ipairs(MORE) do ALL[#ALL + 1] = a end
+world = { level = 20, faction = "Alliance", mapID = 1433, activities = ALL, gear = GEAR, quests = QUESTS, ranks = AT20 }
+local dn, dframe = startSession(nil)
+local ds = dn.Snapshot.take()
+check(#ds.quests == 14 and ds.quests[1].zone == "Duskwood" and ds.quests[1].complete == true and ds.quests[14].trivial == true, "quest log read with zone headers, got " .. #ds.quests)
+check(dn.dungeonFor("The Deadmines", ds.dungeons).name == "Deadmines" and dn.dungeonFor("Scarlet Monastery", ds.dungeons).name == "Scarlet Monastery - Graveyard" and dn.dungeonFor("Redridge Mountains", ds.dungeons) == nil, "log headers matched to dungeons, wings included")
+
+local d = dn.Advice.dungeons(ds)
+check(d.lines[1].text == "In range at level 20:" and d.lines[2].text == "  Deadmines (17 to 26): a good fit, 2 quests in your log" and d.lines[2].tone == "good", "the dungeon you hold quests for comes first\n" .. texts(d))
+check(has(d, "info|  Shadowfang Keep (20 to 30): on the hard side") and has(d, "warn|  Hall of Thanes (13 to 20): nearly outleveled"), "early and late dungeons are labelled")
+check(has(d, "head|Opening soon:") and has(d, "info|  Blackfathom Deeps at level 24"), "a dungeon opening within four levels is announced")
+check(has(d, "info|You hold 1 quest for Gnomeregan (29 to 38): too high for now."), "quests held for a dungeon far above are pointed out")
+check(not has(d, "Scholomance") and not has(d, "Scarlet"), "dungeons far above with no quests are left out")
+
+local q = dn.Advice.quests(ds)
+check(q.lines[1].text == "Turn in (2): Raven Hill, The Hermit." and q.lines[1].tone == "good", "completed quests come first: " .. q.lines[1].text)
+check(has(q, "head|Do now, by zone:") and has(q, "good|  Redridge Mountains: 3, levels 16 to 21") and has(q, "info|  Loch Modan: 1, level 15"), "doable quests are counted by zone, the current zone highlighted\n" .. texts(q))
+check(has(q, "warn|Hard at level 20 (2): Solomon's Law (23), Rethban Ore (24)."), "hard quests are listed by level")
+check(has(q, "info|For later (1): WANTED: Lieutenant Fangore (26)."), "very hard quests are for later")
+check(has(q, "warn|Trivial now, drop or finish for completion only (2): Thelsamar Blood Sausages, Goretusk Liver Pie."), "trivial quests are named")
+check(has(q, "info|3 dungeon quests: see Dungeons.") and not has(q, "Gyrodrillmatic") and not has(q, "The Deadmines:"), "dungeon quests are left to the dungeon section")
+
+-- the client gives no relative difficulty: the level bands take over
+world.noRelative = true
+q = dn.Advice.quests(dn.Snapshot.take())
+check(has(q, "Hard at level 20 (2): Solomon's Law (23), Rethban Ore (24).") and has(q, "For later (1): WANTED: Lieutenant Fangore (26)."), "level bands give the same triage\n" .. texts(q))
+world.noRelative = nil
+-- an empty log, a missing API, and no dungeons
+world.quests = {}
+q = dn.Advice.quests(dn.Snapshot.take())
+check(has(q, "Your quest log is empty."), "an empty log is said plainly")
+_G.C_QuestLog = nil
+local broken = dn.Snapshot.take()
+check(has(dn.Advice.quests(broken), "Unresolved: C_QuestLog missing") and has(dn.Advice.dungeons(broken), "In range at level 20:"), "a missing quest API stops only the quest section")
+check(has(dn.Advice.dungeons({ level = 20, unresolved = { zones = "no group finder activities" }, dungeons = {} }), "Unresolved: no group finder activities"), "no dungeon data is unresolved")
+check(has(dn.Advice.dungeons({ level = 5, unresolved = {}, dungeons = ds.dungeons, quests = {} }), "No dungeon lists your level."), "below every dungeon")
+
+-- a long window scrolls with the wheel and stays within its height cap
+world.quests = QUESTS
+dn, dframe = startSession(nil)
+dframe.body.GetStringHeight = function() return 900 end
+dn.handleSlash("")
+check(dframe.scroll.height == 560 and dframe.content.height == 900 and dframe.hint.text:find("mouse wheel", 1, true), "tall advice is capped and the hint says to scroll")
+dframe.scroll.scripts.OnMouseWheel(dframe.scroll, -1)
+check(dframe.scroll.vscroll == 60, "wheel down scrolls, got " .. tostring(dframe.scroll.vscroll))
+for _ = 1, 20 do dframe.scroll.scripts.OnMouseWheel(dframe.scroll, -1) end
+check(dframe.scroll.vscroll == 340, "scrolling stops at the end, got " .. tostring(dframe.scroll.vscroll))
+dframe.scroll.scripts.OnMouseWheel(dframe.scroll, 20)
+check(dframe.scroll.vscroll == 0, "and at the top")
+dn.handleSlash("")
+dn.handleSlash("quests")
+dn.handleSlash("dungeons")
+check(printed("Turn in (2): Raven Hill, The Hermit.") and printed("Deadmines (17 to 26): a good fit, 2 quests in your log"), "/la quests and /la dungeons print to chat")
 
 io.write(string.format("%d passed, %d failed\n", passed, failed))
 os.exit(failed == 0 and 0 or 1)

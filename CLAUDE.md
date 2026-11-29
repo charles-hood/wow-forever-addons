@@ -157,6 +157,22 @@ page for the same character. `scripts/read-probe.py --level` prints the survey.
 - Session 1 verdict was NOT LOADED only because no file existed yet; the seed was
   written after that logout. Session 2 settled it (see above).
 
+## LevelAdvisor (started 2026-11-28)
+
+`/la` gives leveling advice for the logged-in character. `Snapshot.lua` is the
+only file that reads the client; `Advice/*.lua` are pure functions tested in
+`tests/test_advisor.lua` against the real survey of the level 20 Priest;
+`Builds/<CLASS>.lua` holds one talent route per class. Plan and phases:
+`~/.claude/plans/zazzy-doodling-hopcroft-of-af622ad9-88f4-4df6-a27c-76a3890cff72.md`.
+
+- In game so far: the zone and gear sections were seen working on 2026-11-28
+  (screenshot matched the offline test). Talents, dungeons, quests and the
+  scrolling window are offline-tested only until Charles confirms them.
+- The Priest build was chosen by analysis (reasons in the file header). The
+  other eight are the Finsemble model's routes as published, unchecked against
+  the client; `/fp level` on a character of the class records its tree.
+- Phase 4 (gathering) is not started.
+
 ## Conventions and client facts adopted 2026-10-24
 
 Client facts reported by another Forever addon author, measured on the beta,

@@ -4,7 +4,9 @@
 
 local ADDON, ns = ...
 
-local WIDTH, PAD = 420, 12
+local WIDTH, PAD = 440, 12
+local MAX_BODY = 560 -- taller advice scrolls with the mouse wheel
+local WHEEL_STEP = 60
 local COLORS = { good = "66dd66", warn = "ffcc44", bad = "ff6655", info = "bbbbbb", head = "ffffff", title = "33ff99" }
 
 local frame
@@ -91,8 +93,21 @@ local function buildFrame()
 	frame.hint = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	frame.hint:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -PAD, -PAD - 2)
 	frame.hint:SetText("/la or Escape closes")
-	frame.body = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	frame.body:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -PAD - 26)
+	-- the advice sits in a scroll frame: plain ScrollFrame calls, no template
+	frame.scroll = CreateFrame("ScrollFrame", nil, frame)
+	frame.scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -PAD - 26)
+	frame.scroll:SetSize(WIDTH - PAD * 2, MAX_BODY)
+	frame.content = CreateFrame("Frame", nil, frame.scroll)
+	frame.content:SetSize(WIDTH - PAD * 2, MAX_BODY)
+	frame.scroll:SetScrollChild(frame.content)
+	frame.scroll:EnableMouseWheel(true)
+	frame.scroll:SetScript("OnMouseWheel", function(self, delta)
+		local range = math.max((frame.bodyHeight or 0) - MAX_BODY, 0)
+		local to = math.min(math.max((self:GetVerticalScroll() or 0) - delta * WHEEL_STEP, 0), range)
+		self:SetVerticalScroll(to)
+	end)
+	frame.body = frame.content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	frame.body:SetPoint("TOPLEFT", frame.content, "TOPLEFT", 0, 0)
 	frame.body:SetWidth(WIDTH - PAD * 2)
 	frame.body:SetJustifyH("LEFT")
 	frame.body:SetJustifyV("TOP")
@@ -114,8 +129,19 @@ local function refresh(why)
 	frame.header:SetText(("Level %s %s"):format(tostring(snap.level or "?"), snap.className or ""))
 	frame.body:SetText(render(sections))
 	local height = ns.one(frame.body.GetStringHeight, frame.body)
-	frame:SetHeight(PAD * 2 + 30 + ((type(height) == "number" and height > 0) and height or 240))
-	record(sections, snap, why)
+	height = (type(height) == "number" and height > 0) and height or 240
+	frame.bodyHeight = height
+	local shown = math.min(height, MAX_BODY)
+	frame.content:SetHeight(height)
+	frame.scroll:SetHeight(shown)
+	frame.scroll:SetVerticalScroll(0)
+	frame:SetHeight(PAD * 2 + 30 + shown)
+	frame.hint:SetText(height > MAX_BODY and "mouse wheel scrolls; /la or Escape closes" or "/la or Escape closes")
+	-- only what the player asked for is written to the probe log; refreshes
+	-- driven by events would flood it
+	if why == "window" then
+		record(sections, snap, why)
+	end
 end
 
 local function toggle()
@@ -143,6 +169,8 @@ local function help()
 	print("  /la            open or close the window")
 	print("  /la talents    the next talent point, in chat")
 	print("  /la zones      where to quest at your level, in chat")
+	print("  /la dungeons   dungeons for your level, in chat")
+	print("  /la quests     quest log triage, in chat")
 	print("  /la gear       which slots need an upgrade, in chat")
 end
 
@@ -181,7 +209,7 @@ local function scheduleRefresh(why)
 end
 
 local events = CreateFrame("Frame")
-for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LEVEL_UP", "PLAYER_EQUIPMENT_CHANGED", "ZONE_CHANGED_NEW_AREA" }) do
+for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LEVEL_UP", "PLAYER_EQUIPMENT_CHANGED", "ZONE_CHANGED_NEW_AREA", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED" }) do
 	pcall(events.RegisterEvent, events, event)
 end
 events:SetScript("OnEvent", function(_, event, arg1)

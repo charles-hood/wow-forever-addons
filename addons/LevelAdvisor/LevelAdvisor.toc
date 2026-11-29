@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Level Advisor
-## Notes: Leveling advice for the character you are on: the next talent point, zones for your level, gear slots that need an upgrade. Type /la
+## Notes: Leveling advice for the character you are on: the next talent point, zones and dungeons for your level, quest log triage, gear slots that need an upgrade. Type /la
 ## Author: Charles Hood
-## Version: 0.1.0
+## Version: 0.3.0
 ## IconTexture: Interface\Icons\INV_Misc_Map_01
 ## SavedVariables: LevelAdvisorDB
 ## OptionalDeps: ForeverProbe
@@ -22,5 +22,7 @@ Builds\WARRIOR.lua
 Snapshot.lua
 Advice\Talents.lua
 Advice\Zones.lua
+Advice\Dungeons.lua
+Advice\Quests.lua
 Advice\Gear.lua
 UI.lua

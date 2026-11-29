@@ -10,7 +10,7 @@ local ADDON, ns = ...
 ns.name = ADDON
 ns.Data = {}
 ns.Advice = {}
-ns.SECTIONS = { "talents", "zones", "gear" } -- display order; each is a key in ns.Advice
+ns.SECTIONS = { "talents", "zones", "dungeons", "quests", "gear" } -- display order; each is a key in ns.Advice
 
 local issecret = _G.issecretvalue or function() return false end
 local issecrettable = _G.issecrettable or function() return false end
