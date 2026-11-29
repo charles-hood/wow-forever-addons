@@ -119,7 +119,17 @@ function ns.Advice.talents(snap)
 		return ("%s (to %d/%d)"):format(step.talent, step.rank, t.max or step.rank)
 	end
 
-	local unspent = type(talents.unspent) == "number" and talents.unspent or 0
+	-- Points to spend. GetNumUnspentTalents() answered 0 on a level 21
+	-- character holding an unspent point (seen in game 2026-11-28), so the
+	-- count is worked out: one point per level from the first talent level,
+	-- less the ranks already bought. The client's number is used only when
+	-- it is larger.
+	local spent = 0
+	for _, t in pairs(byName) do
+		spent = spent + (type(t.rank) == "number" and t.rank or 0)
+	end
+	local earned = level - build.firstLevel + 1
+	local unspent = math.max(earned - spent, type(talents.unspent) == "number" and talents.unspent or 0, 0)
 	local shown = 0
 	if #todo == 0 then
 		if (build.publishedTo or 60) < 60 and not build.respecLevel then
@@ -142,7 +152,8 @@ function ns.Advice.talents(snap)
 		add("good", "No points to spend.")
 		local step = todo[1]
 		if step.level <= level then
-			add("info", ("The build expected %s by level %d: your points went elsewhere."):format(label(step), step.level))
+			-- every point is spent, some of them off the build's order
+			add("info", ("Next on the build when you have a point: %s"):format(label(step)))
 		else
 			add("info", ("At level %d: %s"):format(step.level, label(step)))
 		end

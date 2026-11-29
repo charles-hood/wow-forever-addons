@@ -374,7 +374,10 @@ check(has(t, "bad|The client says that talent cannot be bought yet"), "a pick th
 -- a point spent off the build
 local off = { ["Wand Specialization"] = 2, ["Spirit Tap"] = 5, ["Improved Shadow Word: Pain"] = 2, ["Shadow Focus"] = 1, ["Blackout"] = 1 }
 t = talentsFor({ level = 20, ranks = off, unspent = 0 })
-check(has(t, "info|The build expected Shadow Focus (to 2/5) by level 20: your points went elsewhere.") and has(t, "info|Off the build: Blackout 1."), "off-build points are reported\n" .. texts(t))
+check(has(t, "good|No points to spend.") and has(t, "info|Next on the build when you have a point: Shadow Focus (to 2/5)") and has(t, "info|Off the build: Blackout 1."), "off-build points are reported without scolding\n" .. texts(t))
+-- the client reports 0 unspent while a point is waiting (seen in game at 21)
+t = talentsFor({ level = 21, ranks = AT20, unspent = 0 })
+check(t.lines[1].tone == "warn" and t.lines[1].text == "Spend now: Shadow Focus (to 3/5)" and not has(t, "No points to spend"), "an unspent point is found by counting, whatever the client's number says\n" .. texts(t))
 -- the optional respec is mentioned around 40 only
 local at39 = { ["Wand Specialization"] = 2, ["Spirit Tap"] = 5, ["Improved Shadow Word: Pain"] = 2, ["Shadow Focus"] = 5, ["Shadow Reach"] = 2, ["Mind Flay"] = 1,
 	["Improved Mind Flay"] = 2, ["Vampiric Embrace"] = 1, ["Shadow Weaving"] = 3, ["Silence"] = 1, ["Devouring Contagion"] = 2, ["Improved Mind Blast"] = 1, ["Darkness"] = 3 }
@@ -527,8 +530,7 @@ check(has(t, "info|This route is published to level 39 only; nothing to recommen
 
 -- the level-up reminder in chat
 local _, _, la, lf = talentsFor({ level = 20, ranks = AT20, unspent = 0 })
-world.unspent = 1
-Stub.fire("PLAYER_LEVEL_UP", 21)
+Stub.fire("PLAYER_LEVEL_UP", 21) -- the client's unspent count stays 0, as it did in game
 Stub.time = Stub.time + 3
 Stub.runTimers()
 check(printed("Spend now: Shadow Focus (to 3/5)  (/la for more)"), "level up prints the point to spend")

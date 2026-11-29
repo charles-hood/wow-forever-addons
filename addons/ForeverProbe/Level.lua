@@ -258,8 +258,18 @@ local function surveyTraits()
 		return tr
 	end
 	tr.trees = 0
+	tr.currency = {}
 	for _, treeID in ipairs(treeIDs) do
 		tr.trees = tr.trees + 1
+		-- how the client counts points to spend: Theoretical, from Retail
+		local _, cres = ask("C_Traits.GetTreeCurrencyInfo", tr.configID, treeID, false)
+		if type(cres[1]) == "table" then
+			for _, c in ipairs(cres[1]) do
+				local cr = row(c, { "traitCurrencyID", "quantity", "maxQuantity", "spent" })
+				cr.treeID = plain(treeID)
+				tr.currency[#tr.currency + 1] = cr
+			end
+		end
 		local okN, nodes = ask("C_Traits.GetTreeNodes", treeID)
 		tr.treeNodesStatus = okN
 		if type(nodes[1]) == "table" then

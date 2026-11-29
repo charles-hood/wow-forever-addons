@@ -58,7 +58,10 @@ page for the same character. `scripts/read-probe.py --level` prints the survey.
   entry, then definition, then `spellID`, then `C_Spell.GetSpellName` gives the
   name. Ranks matched the armory exactly (11 points). The three tabs share the
   tree and separate by `posX` (Discipline near 1620, Shadow near 9080 to 10280).
-  `GetNumUnspentTalents()` answers.
+  `GetNumUnspentTalents()` answers, but wrongly: it gave 0 on a level 21
+  character with an unspent point (2026-11-28). Count points as level minus 9
+  minus ranks bought. `canPurchaseRank` reflects the tier gate, not whether a
+  point is in hand.
 - **Professions**: `GetProfessions()` returns indices with nil gaps (slots 1, 2
   and 5 here), so count returns with `select("#")`. `GetProfessionInfo(index)`
   gives name, skill (3rd), max (4th), skill line (7th). `C_SkillInfo` lists the

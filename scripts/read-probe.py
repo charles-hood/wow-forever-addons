@@ -338,6 +338,8 @@ def level_report(db, show_all):
     tr = t.get("traits") or {}
     nodes = seq(tr.get("nodes"))
     print(f"  traits: config {tr.get('configID')} ({tr.get('configStatus')}), trees {tr.get('trees')}, {len(nodes)} nodes, unspent {tr.get('hasUnspent')} class {tr.get('classPoints')} spec {tr.get('specPoints')}")
+    for c in seq(tr.get("currency")):
+        print(f"      currency {c.get('traitCurrencyID')} (tree {c.get('treeID')}): to spend {c.get('quantity')}, spent {c.get('spent')}, max {c.get('maxQuantity')}")
     for n in nodes:
         if show_all or (isinstance(n.get("currentRank"), (int, float)) and n.get("currentRank") > 0):
             print(f"      tree {n.get('treeID')} node {n.get('ID')} at {n.get('posX')},{n.get('posY')}: {n.get('name') or n.get('overrideName')} {n.get('currentRank')}/{n.get('maxRanks')} (spell {n.get('spellID')})")
