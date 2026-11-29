@@ -28,6 +28,11 @@ ns.Gather = Gather
 local RECENT = 50
 local SENT_TTL = 12   -- seconds a sent gather waits for its success
 local SKILL_WAIT = 2  -- seconds after a gather before reading the new skill
+-- Two casts on the same node name this close together, in map fractions and
+-- seconds, are strikes on one vein. Seen in game 2026-11-28: the player
+-- shifts a little between strikes (0.1369, 0.6267 then 0.1360, 0.6263).
+local SAME_SPOT = 0.01
+local SAME_SPOT_SECONDS = 120
 
 -- gathering spell name -> skill line
 local SPELLS = { ["Mining"] = 186, ["Herb Gathering"] = 182, ["Herbalism"] = 182 }
@@ -70,7 +75,10 @@ function Gather.record(db, obs)
 	-- a second strike on the same vein is the same node, not a new one
 	local recentList = store(db).recent
 	local last = recentList[#recentList]
-	if last and last.node == obs.node and type(obs.x) == "number" and last.x == obs.x and last.y == obs.y then
+	if last and last.node == obs.node and type(obs.x) == "number" and type(obs.y) == "number"
+		and type(last.x) == "number" and type(last.y) == "number"
+		and math.abs(last.x - obs.x) < SAME_SPOT and math.abs(last.y - obs.y) < SAME_SPOT
+		and (type(obs.at) ~= "number" or type(last.at) ~= "number" or obs.at - last.at < SAME_SPOT_SECONDS) then
 		n.strikes = (n.strikes or 0) + 1
 		return n
 	end
