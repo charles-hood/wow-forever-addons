@@ -10,7 +10,7 @@ local ADDON, ns = ...
 ns.name = ADDON
 ns.Data = {}
 ns.Advice = {}
-ns.SECTIONS = { "talents", "zones", "dungeons", "quests", "gear" } -- display order; each is a key in ns.Advice
+ns.SECTIONS = { "talents", "zones", "dungeons", "quests", "gathering", "gear" } -- display order; each is a key in ns.Advice
 
 local issecret = _G.issecretvalue or function() return false end
 local issecrettable = _G.issecrettable or function() return false end
@@ -81,7 +81,8 @@ function ns.record(fmt, ...)
 end
 
 local DEFAULTS = {
-	pos = nil, -- { point, x, y }
+	pos = nil,    -- { point, x, y }
+	gather = nil, -- what the character has gathered; see Gather.lua
 }
 
 function ns.initDb()

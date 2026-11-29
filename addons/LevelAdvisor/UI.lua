@@ -28,7 +28,10 @@ local function build(only)
 			if not ok then
 				section = { title = key, lines = { { tone = "bad", text = "This section failed: " .. tostring(section) } } }
 			end
-			sections[#sections + 1] = section
+			-- an adviser returns nil when it has nothing to say for this character
+			if section then
+				sections[#sections + 1] = section
+			end
 		end
 	end
 	return sections, snap
@@ -155,6 +158,9 @@ end
 
 local function printSection(key)
 	local sections, snap = build(key)
+	if #sections == 0 then
+		ns.say("nothing to say about " .. key .. " for this character")
+	end
 	for _, section in ipairs(sections) do
 		ns.say(section.title)
 		for _, line in ipairs(section.lines) do
@@ -171,6 +177,7 @@ local function help()
 	print("  /la zones      where to quest at your level, in chat")
 	print("  /la dungeons   dungeons for your level, in chat")
 	print("  /la quests     quest log triage, in chat")
+	print("  /la gather     where your gathering skills still go up, in chat")
 	print("  /la gear       which slots need an upgrade, in chat")
 end
 
@@ -178,7 +185,9 @@ local function handle(msg)
 	local cmd = string.lower((string.match(msg or "", "^%s*(%S*)")) or "")
 	if cmd == "" then
 		toggle()
-	elseif type(ns.Advice[cmd]) == "function" and cmd ~= "talentPlan" then
+	elseif cmd == "gather" then
+		printSection("gathering")
+	elseif type(ns.Advice[cmd]) == "function" and cmd ~= "talentPlan" and cmd ~= "gatherNodes" then
 		printSection(cmd)
 	else
 		help()

@@ -176,7 +176,12 @@ only file that reads the client; `Advice/*.lua` are pure functions tested in
 - The Priest build was chosen by analysis (reasons in the file header). The
   other eight are the Finsemble model's routes as published, unchecked against
   the client; `/fp level` on a character of the class records its tree.
-- Phase 4 (gathering) is not started.
+- Phase 4 (gathering) is built and offline-tested, not yet seen in game:
+  `Data/Nodes.lua` (Classic Era skills and zones, all Theoretical),
+  `Advice/Gathering.lua`, and `Gather.lua`, which records real gathers into
+  `LevelAdvisorDB.gather` and overrides the table. Unproven in game: that
+  `UNIT_SPELLCAST_SENT` carries the node name, the spell names "Mining" and
+  "Herb Gathering", and the "Requires Mining N" error text.
 
 ## Conventions and client facts adopted 2026-10-24
 

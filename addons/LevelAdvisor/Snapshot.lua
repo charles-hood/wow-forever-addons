@@ -214,6 +214,46 @@ local function readQuests(snap)
 	end
 end
 
+-- Professions: GetProfessions returns indices with nil gaps (slots 1, 2 and
+-- 5 on the test character), so every return is walked.
+function Snapshot.professions()
+	local out = {}
+	local indices = ns.all(_G.GetProfessions)
+	if not indices then
+		return out
+	end
+	for i = 1, indices.n do
+		local index = indices[i]
+		if type(index) == "number" then
+			-- returns: name, icon, skill, max, abilities, offset, skill line
+			local info = ns.all(_G.GetProfessionInfo, index)
+			if info and type(info[1]) == "string" then
+				out[#out + 1] = { name = info[1], skill = info[3], max = info[4], skillLine = info[7] }
+			end
+		end
+	end
+	return out
+end
+
+-- Where the player is right now: zone name, map and position. Position was
+-- plain out of combat (confirmed in game 2026-11-28).
+function Snapshot.place()
+	local snap = { unresolved = {} }
+	readZone(snap)
+	local where = { zone = snap.zone, mapID = snap.mapID }
+	local map = _G.C_Map
+	if type(map) == "table" and type(where.mapID) == "number" then
+		local pos = ns.one(map.GetPlayerMapPosition, where.mapID, "player")
+		if pos ~= nil then
+			local ok, x, y = pcall(function() return pos:GetXY() end)
+			if ok and not ns.issecret(x) and not ns.issecret(y) and type(x) == "number" and type(y) == "number" then
+				where.x, where.y = math.floor(x * 10000 + 0.5) / 10000, math.floor(y * 10000 + 0.5) / 10000
+			end
+		end
+	end
+	return where
+end
+
 -- overrides lets an event hand in what it knows before the client catches up
 -- (PLAYER_LEVEL_UP fires before UnitLevel changes).
 function Snapshot.take(overrides)
@@ -234,6 +274,8 @@ function Snapshot.take(overrides)
 	readGear(snap)
 	readTalents(snap)
 	readQuests(snap)
+	snap.professions = Snapshot.professions()
+	snap.gathered = ns.Gather.export(ns.db)
 	return snap
 end
 

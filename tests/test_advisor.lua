@@ -17,7 +17,7 @@ local function check(cond, msg)
 	end
 end
 
-local FILES = { "Core.lua", "Data/Zones.lua", "Data/Gear.lua", "Data/Dungeons.lua", "Builds/DRUID.lua", "Builds/HUNTER.lua", "Builds/MAGE.lua", "Builds/PALADIN.lua", "Builds/PRIEST.lua", "Builds/ROGUE.lua", "Builds/SHAMAN.lua", "Builds/WARLOCK.lua", "Builds/WARRIOR.lua", "Snapshot.lua", "Advice/Talents.lua", "Advice/Zones.lua", "Advice/Dungeons.lua", "Advice/Quests.lua", "Advice/Gear.lua", "UI.lua" }
+local FILES = { "Core.lua", "Data/Zones.lua", "Data/Gear.lua", "Data/Dungeons.lua", "Data/Nodes.lua", "Builds/DRUID.lua", "Builds/HUNTER.lua", "Builds/MAGE.lua", "Builds/PALADIN.lua", "Builds/PRIEST.lua", "Builds/ROGUE.lua", "Builds/SHAMAN.lua", "Builds/WARLOCK.lua", "Builds/WARRIOR.lua", "Gather.lua", "Snapshot.lua", "Advice/Talents.lua", "Advice/Zones.lua", "Advice/Dungeons.lua", "Advice/Quests.lua", "Advice/Gathering.lua", "Advice/Gear.lua", "UI.lua" }
 local TREE = dofile("tests/fixtures/priest_tree.lua")
 
 -- name, min, max, continent, category (116 zone, 2 dungeon, 118 battleground)
@@ -126,6 +126,16 @@ local function install()
 	end
 	_G.C_Item = item
 	_G.UISpecialFrames = {}
+
+	-- professions: indices with a nil gap, as the client returns them
+	local profs = world.professions or {}
+	_G.GetProfessions = function() return profs[1] and 1 or nil, profs[2] and 2 or nil, nil, nil, profs[3] and 3 or nil end
+	_G.GetProfessionInfo = function(i)
+		local p = profs[i]
+		return p[1], 0, p[2], p[3], 2, 0, p[4], 0
+	end
+	_G.C_Map.GetPlayerMapPosition = function() return { GetXY = function() return 0.21864861, 0.45006 end } end
+	_G.GameTooltipTextLeft1 = { GetText = function() return world.tooltip end }
 
 	local qById = {}
 	for _, q in ipairs(world.quests or {}) do if q[2] then qById[q[2]] = q end end
@@ -532,6 +542,116 @@ dn.handleSlash("")
 dn.handleSlash("quests")
 dn.handleSlash("dungeons")
 check(printed("Turn in (2): Raven Hill, The Hermit.") and printed("Deadmines (17 to 26, Westfall): a good fit, 2 quests in your log"), "/la quests and /la dungeons print to chat")
+
+------------------------------------------------------------------
+-- E. gathering
+------------------------------------------------------------------
+local PROFS = { { "Herbalism", 50, 75, 182 }, { "Mining", 43, 75, 186 }, { "Cooking", 1, 75, 185 } }
+local function gatherWorld(extra)
+	world = { level = 20, faction = "Alliance", mapID = 1433, activities = ACTIVITIES, gear = GEAR, quests = QUESTS, ranks = AT20, professions = PROFS }
+	for k, v in pairs(extra or {}) do world[k] = v end
+end
+gatherWorld()
+local gn, gframe = startSession(nil)
+local gs = gn.Snapshot.take()
+check(#gs.professions == 3 and gs.professions[1].skill == 50 and gs.professions[2].skillLine == 186 and gs.professions[3].name == "Cooking", "professions read across the nil gap")
+local ga = gn.Advice.gathering(gs)
+check(ga.lines[1].text == "Herbalism 50 of 75" and has(ga, "warn|  Train Journeyman at a trainer before you reach 75."), "herbalism header and the trainer reminder\n" .. texts(ga))
+check(has(ga, "good|  Mageroyal (needs 50, almost always): Redridge Mountains, Duskwood, Loch Modan, Westfall, 3 more"), "the orange herb comes first, current zone first, other faction's zones left out")
+check(has(ga, "good|  Earthroot (needs 15, usually): Redridge Mountains, Loch Modan, Westfall, Darkshore") and has(ga, "good|  Peacebloom (needs 1, usually)"), "yellow herbs follow")
+check(has(ga, "info|  Next at 70: Briarthorn (Redridge Mountains, Duskwood, Hillsbrad Foothills, Loch Modan, 4 more)"), "the next herb is announced")
+check(has(ga, "head|Mining 43 of 75") and has(ga, "good|  Copper Vein (needs 1, usually): Redridge Mountains, Loch Modan, Westfall, Darkshore") and has(ga, "info|  Next at 65: Tin Vein"), "mining lists copper and announces tin")
+check(not has(ga, "Train Journeyman at a trainer before you reach 75.\ngood|  Copper"), "mining at 43 is not yet told to train")
+check(has(ga, "head|Best zones for it now:") and has(ga, "good|  Redridge Mountains: Copper Vein, Earthroot, Mageroyal, Peacebloom, Silverleaf"), "the best zone serves both professions\n" .. texts(ga))
+check(not has(ga, "The Barrens") and not has(ga, "Silverpine") and not has(ga, "Elwynn"), "zones of the other faction or the wrong level are never named\n" .. texts(ga))
+check(not has(ga, "Cooking"), "a profession with no nodes is not a gathering profession")
+
+-- capped, and a character with nothing to gather
+gatherWorld({ professions = { { "Herbalism", 75, 75, 182 } } })
+gn = startSession(nil)
+ga = gn.Advice.gathering(gn.Snapshot.take())
+check(has(ga, "bad|  Capped: train Journeyman at a trainer or no gather will raise it."), "a capped skill says so")
+gatherWorld({ professions = { [3] = { "Cooking", 1, 75, 185 } } })
+gn, gframe = startSession(nil)
+check(gn.Advice.gathering(gn.Snapshot.take()) == nil, "no gathering profession, no section")
+gn.handleSlash("")
+check(not gframe.body.text:find("Where to gather", 1, true) and gframe.body.text:find("Gear to upgrade", 1, true), "and the window simply leaves it out")
+gn.handleSlash("")
+gn.handleSlash("gather")
+check(printed("nothing to say about gathering for this character"), "/la gather says so in chat")
+
+-- the recorder: store functions first, without events
+local db = {}
+gn.Gather.record(db, { node = "Tin Vein", prof = 186, skill = 58, zone = "Redridge Mountains", mapID = 1433, x = 0.3, y = 0.4, at = 100 })
+gn.Gather.record(db, { node = "Tin Vein", prof = 186, skill = 61, zone = "Duskwood", at = 101 })
+gn.Gather.skillUp(db, "Tin Vein", 186, 58)
+gn.Gather.requirement(db, "Pyrite Deposit", 186, 90)
+check(db.gather.nodes["Tin Vein"].count == 2 and db.gather.nodes["Tin Vein"].minSkill == 58 and db.gather.nodes["Tin Vein"].upAt == 58 and db.gather.nodes["Tin Vein"].zones["Duskwood"] == 1, "gathers are aggregated per node")
+check(db.gather.nodes["Pyrite Deposit"].requires == 90 and #db.gather.recent == 2 and db.gather.recent[1].x == 0.3, "a requirement and the recent gathers are kept")
+check(gn.Gather.record(db, { node = "", prof = 186 }) == nil and gn.Gather.record(db, { prof = 186 }) == nil, "a gather with no node name is not recorded")
+for i = 1, 60 do gn.Gather.record(db, { node = "Copper Vein", prof = 186, skill = 40, zone = "Westfall", at = 200 + i }) end
+check(#db.gather.recent == 50, "the recent list is capped at 50")
+local function scalars(v, depth)
+	local tv = type(v)
+	if tv == "table" then
+		for k, x in pairs(v) do
+			if depth > 6 or not scalars(k, depth + 1) or not scalars(x, depth + 1) then return false end
+		end
+		return true
+	end
+	return tv == "string" or tv == "number" or tv == "boolean"
+end
+check(scalars(db, 0), "only scalars reach the saved table")
+
+-- observations override the shipped table and add unknown nodes
+local rows = gn.Advice.gatherNodes(186, gn.Gather.export(db))
+local tin, pyrite
+for _, r in ipairs(rows) do
+	if r.name == "Tin Vein" then tin = r end
+	if r.name == "Pyrite Deposit" then pyrite = r end
+end
+check(tin.req == 58 and tin.seen and tin.zones["Duskwood"], "a gather below the listed requirement lowers it (65 to 58)")
+check(pyrite and pyrite.req == 90 and pyrite.new, "a node the table does not know is added from the client's own requirement")
+
+-- the recorder through events, on the real character
+gatherWorld()
+gn = startSession(nil)
+local spell = _G.C_Spell
+local oldName = spell.GetSpellName
+spell.GetSpellName = function(id)
+	if id == 2575 then return "Mining" end
+	if id == 2366 then return "Herb Gathering" end
+	if id == 585 then return "Smite" end
+	return oldName(id)
+end
+Stub.fire("UNIT_SPELLCAST_SENT", "player", "Copper Vein", "cast-1", 2575)
+Stub.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-1", 2575)
+PROFS[2][2] = 44 -- the gather raises Mining a moment after the cast
+local saved = LevelAdvisorDB.gather.nodes["Copper Vein"]
+check(saved and saved.count == 1 and saved.zones["Redridge Mountains"] == 1, "a mining cast is recorded with its zone")
+check(LevelAdvisorDB.gather.recent[1].x == 0.2186 and LevelAdvisorDB.gather.recent[1].mapID == 1433, "with a rounded map position")
+Stub.time = Stub.time + 3
+Stub.runTimers()
+check(saved.upAt == 43 and saved.minSkill == 43, "and the skill point it gave at 43 is noticed two seconds later")
+Stub.fire("UNIT_SPELLCAST_SENT", "player", "Bellygrub", "cast-2", 585)
+Stub.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-2", 585)
+Stub.fire("UNIT_SPELLCAST_SENT", "target", "Mageroyal", "cast-3", 2366)
+Stub.fire("UNIT_SPELLCAST_SUCCEEDED", "target", "cast-3", 2366)
+Stub.fire("UNIT_SPELLCAST_SENT", "player", Stub.SECRET, "cast-4", 2366)
+Stub.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-4", 2366)
+Stub.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-5", 2366)
+local kinds = 0
+for _ in pairs(LevelAdvisorDB.gather.nodes) do kinds = kinds + 1 end
+check(kinds == 1 and #LevelAdvisorDB.gather.recent == 1, "other spells, other units, secret targets and unmatched casts are ignored")
+world.tooltip = "Tin Vein"
+Stub.fire("UI_ERROR_MESSAGE", 50, "Requires Mining 65")
+Stub.fire("UI_ERROR_MESSAGE", 50, "Not enough mana")
+Stub.fire("UI_ERROR_MESSAGE", 50, Stub.SECRET)
+check(LevelAdvisorDB.gather.nodes["Tin Vein"].requires == 65, "a refused node records what the client says it needs")
+ga = gn.Advice.gathering(gn.Snapshot.take())
+check(has(ga, "Copper Vein (needs 1, usually, seen)") and has(ga, "Next at 65: Tin Vein"), "the advice marks what has been seen\n" .. texts(ga))
+PROFS[2][2] = 43
+spell.GetSpellName = oldName
 
 io.write(string.format("%d passed, %d failed\n", passed, failed))
 os.exit(failed == 0 and 0 or 1)
