@@ -25,7 +25,7 @@ end
 -- The ordered steps for the stage the character is in, and the stage name.
 local function plan(build, hasMarker)
 	local steps, counts = {}, {}
-	if hasMarker then
+	if hasMarker and build.respec then
 		expand(build.respec, build.respecLevel, false, steps, counts)
 		expand(build.late, build.respecLevel + 1, true, steps, counts)
 		return steps, counts, "late"
@@ -65,23 +65,31 @@ function ns.Advice.talents(snap)
 		return t and t.rank or 0
 	end
 
-	local hasMarker = rankOf(build.respecMarker) > 0
+	local hasMarker = build.respecMarker ~= nil and rankOf(build.respecMarker) > 0
 	local steps, targets, stage = plan(build, hasMarker)
 
-	-- a name in the build that the client's tree does not have
+	-- a name in the build that the client's tree does not have, or more
+	-- points than the client allows in a talent: the build does not fit
+	-- this client, so no advice is given from it
 	local stale = {}
-	for name in pairs(targets) do
-		if byName[name] == nil then
+	for name, points in pairs(targets) do
+		local t = byName[name]
+		if t == nil then
 			stale[#stale + 1] = name
+		elseif type(t.max) == "number" and points > t.max then
+			stale[#stale + 1] = ("%s (build wants %d, the tree allows %d)"):format(name, points, t.max)
 		end
 	end
 	if #stale > 0 then
 		table.sort(stale)
 		add("bad", "Build out of date: not in the talent tree: " .. table.concat(stale, ", ") .. ".")
+		if build.source then
+			add("info", "Source: " .. build.source .. ".")
+		end
 		return out
 	end
 
-	if stage == "early" and level >= build.respecLevel then
+	if stage == "early" and build.respecLevel and level >= build.respecLevel then
 		add("warn", ("Respec at a class trainer: %s."):format(build.respecSummary))
 		local parts = {}
 		for _, run in ipairs(build.respec) do
@@ -108,7 +116,11 @@ function ns.Advice.talents(snap)
 	local unspent = type(talents.unspent) == "number" and talents.unspent or 0
 	local shown = 0
 	if #todo == 0 then
-		add("good", "The build is complete.")
+		if (build.publishedTo or 60) < 60 and not build.respecLevel then
+			add("info", ("This route is published to level %d only; nothing to recommend past it yet."):format(build.publishedTo))
+		else
+			add("good", "The build is complete.")
+		end
 	elseif unspent > 0 then
 		for i = 1, math.min(unspent, #todo) do
 			local step = todo[i]
@@ -141,8 +153,11 @@ function ns.Advice.talents(snap)
 		end
 		add("info", "Then: " .. table.concat(parts, ", ") .. ".")
 	end
-	if stage == "early" then
+	if stage == "early" and build.respecLevel then
 		add("info", ("At level %d: respec, %s."):format(build.respecLevel, build.respecSummary))
+	end
+	if build.source then
+		add("info", "Source: " .. build.source .. ".")
 	end
 
 	-- points sitting outside this stage of the build

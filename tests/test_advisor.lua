@@ -17,7 +17,7 @@ local function check(cond, msg)
 	end
 end
 
-local FILES = { "Core.lua", "Data/Zones.lua", "Data/Gear.lua", "Builds/PRIEST.lua", "Snapshot.lua", "Advice/Talents.lua", "Advice/Zones.lua", "Advice/Gear.lua", "UI.lua" }
+local FILES = { "Core.lua", "Data/Zones.lua", "Data/Gear.lua", "Builds/DRUID.lua", "Builds/HUNTER.lua", "Builds/MAGE.lua", "Builds/PALADIN.lua", "Builds/PRIEST.lua", "Builds/ROGUE.lua", "Builds/SHAMAN.lua", "Builds/WARLOCK.lua", "Builds/WARRIOR.lua", "Snapshot.lua", "Advice/Talents.lua", "Advice/Zones.lua", "Advice/Gear.lua", "UI.lua" }
 local TREE = dofile("tests/fixtures/priest_tree.lua")
 
 -- name, min, max, continent, category (116 zone, 2 dungeon, 118 battleground)
@@ -374,9 +374,43 @@ t = talentsFor({ level = 20, ranks = AT20, dropTalent = "Mind Flay" })
 check(has(t, "bad|Build out of date: not in the talent tree: Mind Flay."), "a talent missing from the client marks the build out of date")
 t = talentsFor({ level = 8, ranks = {} })
 check(has(t, "Talents start at level 10."), "below level 10")
-_G.UnitClass = function() return "Hunter", "HUNTER", 3 end
-local hunterSnap = adv.Snapshot.take()
-check(has(adv.Advice.talents(hunterSnap), "No build for Hunter yet."), "a class without a build file says so")
+check(has(adv.Advice.talents({ level = 20, classFile = "MONK", className = "Monk", unresolved = {} }), "No build for Monk yet."), "a class without a build file says so")
+
+-- every class has a build file with one point per level and no gaps
+local expectTo = { DRUID = 39, HUNTER = 60, MAGE = 60, PALADIN = 39, PRIEST = 60, ROGUE = 60, SHAMAN = 60, WARLOCK = 60, WARRIOR = 39 }
+for class, to in pairs(expectTo) do
+	local b = adv.Data.builds[class]
+	check(b ~= nil and b.publishedTo == to and type(b.source) == "string", class .. " build present, published to " .. to)
+	if b and not b.respecLevel then
+		local steps = adv.Advice.talentPlan(b, false)
+		check(#steps == to - 9 and steps[1].level == 10 and steps[#steps].level == to, class .. " has one point per level from 10 to " .. to .. ", got " .. #steps)
+	end
+end
+
+-- a class the client has not been surveyed for: the adviser is pure, so a
+-- hand-made snapshot is enough. A level 12 hunter with two points spent.
+local function tree(build, ranks, max)
+	local byName = {}
+	for _, run in ipairs(build.early) do
+		byName[run[1]] = { rank = ranks[run[1]] or 0, max = max or 5 }
+	end
+	return byName
+end
+local HUNTER = adv.Data.builds.HUNTER
+local hs = { level = 12, classFile = "HUNTER", className = "Hunter", unresolved = {}, talents = { unspent = 1, byName = tree(HUNTER, { ["Deadly Aspects"] = 2 }) } }
+t = adv.Advice.talents(hs)
+check(t.lines[1].text == "Spend now: Lethal Attacks (to 1/5)" and has(t, "Then: 13 Lethal Attacks, 14 Lethal Attacks, 15 Lethal Attacks."), "a no-respec class gets its next point\n" .. texts(t))
+check(not has(t, "respec") and has(t, "info|Source: Finsemble model, 22 Nov 2026; not yet checked in play."), "no respec talk, and the source is stated")
+-- the build asks for more ranks than this client's tree allows
+hs.talents.byName = tree(HUNTER, { ["Deadly Aspects"] = 2 }, 3)
+t = adv.Advice.talents(hs)
+check(has(t, "bad|Build out of date") and has(t, "Lethal Attacks (build wants 5, the tree allows 3)"), "a rank cap mismatch stops the advice\n" .. texts(t))
+-- a route published only to 39, finished
+local WARRIOR = adv.Data.builds.WARRIOR
+local full = {}
+for _, run in ipairs(WARRIOR.early) do full[run[1]] = (full[run[1]] or 0) + run[2] end
+t = adv.Advice.talents({ level = 41, classFile = "WARRIOR", className = "Warrior", unresolved = {}, talents = { unspent = 2, byName = tree(WARRIOR, full) } })
+check(has(t, "info|This route is published to level 39 only; nothing to recommend past it yet."), "a route that ends at 39 says so\n" .. texts(t))
 
 -- the level-up reminder in chat
 local _, _, la, lf = talentsFor({ level = 20, ranks = AT20, unspent = 0 })

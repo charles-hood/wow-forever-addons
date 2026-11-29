@@ -10,7 +10,15 @@
 Core.lua
 Data\Zones.lua
 Data\Gear.lua
+Builds\DRUID.lua
+Builds\HUNTER.lua
+Builds\MAGE.lua
+Builds\PALADIN.lua
 Builds\PRIEST.lua
+Builds\ROGUE.lua
+Builds\SHAMAN.lua
+Builds\WARLOCK.lua
+Builds\WARRIOR.lua
 Snapshot.lua
 Advice\Talents.lua
 Advice\Zones.lua
