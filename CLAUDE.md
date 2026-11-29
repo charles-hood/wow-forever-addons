@@ -195,8 +195,42 @@ only file that reads the client; `Advice/*.lua` are pure functions tested in
   (listed 15) still gave a point at 50 and Copper Vein at 43 to 45, consistent
   with the Classic colour bands. `Data/Nodes.lua` is otherwise still Classic
   Era values. Unproven: the "Requires Mining N" error text.
-- The window has tabs; `/la <section>` opens it on that tab, `/la <section>
-  chat` prints instead. Tabs are offline-tested only.
+- The window has tabs (seen working in game 2026-11-28); `/la <section>` opens
+  it on that tab, `/la <section> chat` prints instead, `/la reset` returns it to
+  the upper left. It opens there by default so it never covers the player and
+  target frames.
+- On level up the talent point is announced in chat and across the middle of
+  the screen (raid warning banner, error line as fallback); `/la flash` previews
+  it. Offline-tested only: which style this client shows is unknown.
+
+Open items, in the order they will come up:
+
+1. Level 22 on the Priest: does the level-up line and the screen flash appear
+   ("Talent point: Shadow Reach (to 1/2)")?
+2. Paladin and Hunter builds are unchecked against their real trees. Their
+   surveys were lost before surveys were kept per character; `/fp level` on
+   each, then `scripts/export-tree.py` and `tests/run.sh`.
+3. `Data/Nodes.lua` is confirmed for three nodes only (Earthroot, Mageroyal,
+   Copper Vein). The "Requires <profession> N" refusal text is still unseen.
+4. ForeverProbe logs the active Edit Mode layout at each login (added after the
+   layout flipped from Modern to Classic around three alt logins on
+   2026-11-28, cause unknown, no addon involved). Whether `C_EditMode.GetLayouts`
+   answers is unseen. Charles uses the Modern layout.
+5. Auction house prices for herbs and ore (rank gathering by gold) is a future
+   phase. Charles deferred it; do not start it or bring it up until he does. It
+   needs a probe session at an auctioneer first.
+
+Working rules learned on 2026-11-28:
+
+- When asked to compare or analyse options, make the call and implement it;
+  do not hand back a menu. The Priest build was decided that way.
+- Advice must never read as a reprimand. A client number that disagrees with
+  what the player can see (the unspent talent count did) is the addon's bug.
+- Guide sites that refuse plain fetches (Mobalytics, the armory) load in the
+  Playwright browser; one page view each.
+- The repo is public. Keep account, character and realm identifiers out of
+  every file and commit message, and do not name other addon authors or their
+  private work.
 
 ## Conventions and client facts adopted 2026-10-24
 
