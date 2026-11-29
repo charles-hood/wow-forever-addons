@@ -19,7 +19,9 @@ local function build(only)
 	local snap = ns.Snapshot.take(pendingLevel and { level = pendingLevel } or nil)
 	local sections = {}
 	for _, key in ipairs(ns.SECTIONS) do
-		if only == nil or only == key then
+		-- a section whose file is not loaded yet (a new file needs a client
+		-- restart, not /reload) is skipped, not reported as a failure
+		if (only == nil or only == key) and type(ns.Advice[key]) == "function" then
 			local ok, section = pcall(ns.Advice[key], snap)
 			if not ok then
 				section = { title = key, lines = { { tone = "bad", text = "This section failed: " .. tostring(section) } } }
@@ -139,6 +141,7 @@ end
 local function help()
 	ns.say("leveling advice for this character")
 	print("  /la            open or close the window")
+	print("  /la talents    the next talent point, in chat")
 	print("  /la zones      where to quest at your level, in chat")
 	print("  /la gear       which slots need an upgrade, in chat")
 end
@@ -147,7 +150,7 @@ local function handle(msg)
 	local cmd = string.lower((string.match(msg or "", "^%s*(%S*)")) or "")
 	if cmd == "" then
 		toggle()
-	elseif ns.Advice[cmd] then
+	elseif type(ns.Advice[cmd]) == "function" and cmd ~= "talentPlan" then
 		printSection(cmd)
 	else
 		help()
@@ -193,6 +196,19 @@ events:SetScript("OnEvent", function(_, event, arg1)
 			pendingLevel = arg1
 		end
 		scheduleRefresh("level up")
+		-- one chat line naming the point to spend, once the client has granted it
+		C_Timer.After(2, function()
+			local ok, err = pcall(function()
+				local section = build("talents")[1]
+				local first = section and section.lines[1]
+				if first and first.text:find("^Spend now") then
+					ns.say(first.text .. "  (/la for more)")
+				end
+			end)
+			if not ok then
+				ns.record("level-up reminder failed: %s", tostring(err))
+			end
+		end)
 	else
 		scheduleRefresh(event)
 	end

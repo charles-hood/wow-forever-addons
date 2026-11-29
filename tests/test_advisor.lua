@@ -17,7 +17,8 @@ local function check(cond, msg)
 	end
 end
 
-local FILES = { "Core.lua", "Data/Zones.lua", "Data/Gear.lua", "Snapshot.lua", "Advice/Zones.lua", "Advice/Gear.lua", "UI.lua" }
+local FILES = { "Core.lua", "Data/Zones.lua", "Data/Gear.lua", "Builds/PRIEST.lua", "Snapshot.lua", "Advice/Talents.lua", "Advice/Zones.lua", "Advice/Gear.lua", "UI.lua" }
+local TREE = dofile("tests/fixtures/priest_tree.lua")
 
 -- name, min, max, continent, category (116 zone, 2 dungeon, 118 battleground)
 local ACTIVITIES = {
@@ -99,6 +100,34 @@ local function install()
 	end
 	_G.C_Item = item
 	_G.UISpecialFrames = {}
+
+	-- talents: the real tree, with the ranks the test world sets by name
+	local byNode, byEntry, byDef = {}, {}, {}
+	for _, n in ipairs(TREE) do byNode[n.id], byEntry[n.entry], byDef[n.def] = n, n, n end
+	_G.GetNumUnspentTalents = function() return world.unspent or 0 end
+	_G.C_ClassTalents = { GetActiveConfigID = function() if world.noTalents then return nil end return 5730574 end }
+	_G.C_Traits = {
+		GetConfigInfo = function() return { treeIDs = { 1114 } } end,
+		GetTreeNodes = function()
+			local ids = {}
+			for i, n in ipairs(TREE) do ids[i] = n.id end
+			return ids
+		end,
+		GetNodeInfo = function(_, id)
+			local n = byNode[id]
+			if world.dropTalent == n.name then return nil end
+			local rank = (world.ranks or {})[n.name] or 0
+			return { ID = id, posX = n.x, posY = n.y, maxRanks = n.max, currentRank = rank, canPurchaseRank = world.cannotBuy ~= n.name, entryIDs = { n.entry } }
+		end,
+		GetEntryInfo = function(_, entry) return { definitionID = byEntry[entry].def } end,
+		GetDefinitionInfo = function(def) return { spellID = byDef[def].spell } end,
+	}
+	local names = {}
+	for _, n in ipairs(TREE) do names[n.spell] = n.name end
+	local spell = setmetatable({}, { __index = _G.C_Spell })
+	spell.GetSpellName = function(id) return names[id] end
+	spell.GetSpellDescription = function(id) if names[id] == "Shadow Focus" then return "Reduces your target's chance to resist your Shadow spells." end return "" end
+	_G.C_Spell = spell
 end
 
 local function startSession(savedDb)
@@ -168,7 +197,7 @@ check(has(g, "good|7 slots are fine for level 20 (item level 18 or better)."), "
 ns.handleSlash("")
 check(frame:IsShown(), "/la opens the window")
 check(frame.header.text == "Level 20 Priest", "header text, got " .. tostring(frame.header.text))
-check(frame.body.text:find("Where to quest", 1, true) and frame.body.text:find("Gear to upgrade", 1, true), "both sections drawn")
+check(frame.body.text:find("Next talent point", 1, true) and frame.body.text:find("Where to quest", 1, true) and frame.body.text:find("Gear to upgrade", 1, true), "all three sections drawn")
 check(frame.height > 300, "window height follows the text")
 ns.handleSlash("")
 check(not frame:IsShown(), "/la again closes it")
@@ -256,6 +285,113 @@ _G.ForeverProbe = { debug = function(src, fmt, ...) logged[#logged + 1] = src ..
 ns.handleSlash("zones")
 check(#logged > 5 and logged[1]:find("LA advice (chat zones) for level 20 PRIEST in Redridge Mountains", 1, true), "advice recorded through ForeverProbe: " .. tostring(logged[1]))
 _G.ForeverProbe = nil
+
+------------------------------------------------------------------
+-- C. talents
+------------------------------------------------------------------
+local AT20 = { ["Wand Specialization"] = 2, ["Spirit Tap"] = 5, ["Improved Shadow Word: Pain"] = 2, ["Shadow Focus"] = 2 }
+local function talentsFor(w)
+	world = w
+	world.faction, world.mapID, world.activities, world.gear = "Alliance", 1433, ACTIVITIES, GEAR
+	local a, f = startSession(nil)
+	local s = a.Snapshot.take()
+	return a.Advice.talents(s), s, a, f
+end
+
+-- the real character: 11 points spent, on the build, nothing to spend
+local t, tsnap = talentsFor({ level = 20, ranks = AT20, unspent = 0 })
+local count = 0
+for _ in pairs(tsnap.talents.byName) do count = count + 1 end
+check(count == 52, "52 talents read (53 nodes less the off-grid placeholder), got " .. count)
+check(tsnap.talents.byName["Spirit Tap"].rank == 5 and tsnap.talents.byName["Shadowform"].max == 1, "ranks and maximums read")
+check(has(t, "good|No points to spend.") and has(t, "info|At level 21: Shadow Focus (to 3/5)"), "next point named for level 21\n" .. texts(t))
+check(has(t, "info|  Reduces your target's chance to resist your Shadow spells."), "the talent's description is shown when the client has one")
+check(has(t, "info|Then: 22 Mind Flay, 23 Power in Light, 24 Power in Light."), "the following picks are previewed")
+check(has(t, "info|At level 40: respec, all 31 points into Shadow for Shadowform."), "the respec is announced")
+check(not has(t, "Off the build"), "an on-build character has nothing off the build")
+
+-- level 21 with the point waiting
+t = talentsFor({ level = 21, ranks = AT20, unspent = 1 })
+check(t.lines[1].tone == "warn" and t.lines[1].text == "Spend now: Shadow Focus (to 3/5)", "the point to spend comes first: " .. t.lines[1].text)
+-- two points banked: both named, in order
+t = talentsFor({ level = 22, ranks = AT20, unspent = 2 })
+check(t.lines[1].text == "Spend now: Shadow Focus (to 3/5)" and t.lines[2].text == "Spend now: Mind Flay (to 1/1)", "two banked points are both named")
+-- the client disagrees about purchasability
+t = talentsFor({ level = 21, ranks = AT20, unspent = 1, cannotBuy = "Shadow Focus" })
+check(has(t, "bad|The client says that talent cannot be bought yet"), "a pick the client refuses is flagged")
+-- a point spent off the build
+local off = { ["Wand Specialization"] = 2, ["Spirit Tap"] = 5, ["Improved Shadow Word: Pain"] = 2, ["Shadow Focus"] = 1, ["Blackout"] = 1 }
+t = talentsFor({ level = 20, ranks = off, unspent = 0 })
+check(has(t, "info|The build expected Shadow Focus (to 2/5) by level 20: your points went elsewhere.") and has(t, "info|Off the build: Blackout 1."), "off-build points are reported\n" .. texts(t))
+
+-- level 40 before the respec, then after it
+local at39 = { ["Wand Specialization"] = 2, ["Spirit Tap"] = 5, ["Improved Shadow Word: Pain"] = 2, ["Shadow Focus"] = 3, ["Mind Flay"] = 1,
+	["Power in Light"] = 3, ["Holy Precision"] = 1, ["Mental Strength"] = 4, ["Meditation"] = 3, ["Twilight Focus"] = 1, ["Mental Agility"] = 1,
+	["Inner Focus"] = 1, ["Improved Mind Flay"] = 2, ["Twin Disciplines"] = 1 }
+t = talentsFor({ level = 39, ranks = at39, unspent = 0 })
+check(has(t, "good|The build is complete.") and has(t, "At level 40: respec"), "level 39 with the early build finished\n" .. texts(t))
+t = talentsFor({ level = 40, ranks = at39, unspent = 1 })
+check(t.lines[1].text == "Respec at a class trainer: all 31 points into Shadow for Shadowform." and has(t, "In this order: Spirit Tap 5, Shadow Focus 4, Blackout 1,"), "level 40 says respec\n" .. texts(t))
+local at40 = { ["Spirit Tap"] = 5, ["Shadow Focus"] = 4, ["Blackout"] = 1, ["Improved Shadow Word: Pain"] = 2, ["Improved Mind Blast"] = 1, ["Mind Flay"] = 1,
+	["Improved Mind Flay"] = 2, ["Shadow Weaving"] = 3, ["Dark Inspiration"] = 3, ["Vampiric Embrace"] = 1, ["Devouring Contagion"] = 2, ["Darkness"] = 5, ["Shadowform"] = 1 }
+t = talentsFor({ level = 41, ranks = at40, unspent = 1 })
+check(t.lines[1].text == "Spend now: Wand Specialization (to 1/2)" and has(t, "Then: 42 Twin Disciplines, 43 Twin Disciplines, 44 Wand Specialization."), "after the respec the late list takes over\n" .. texts(t))
+check(not has(t, "respec"), "and the respec is no longer mentioned")
+
+-- every stage of the build passes the tier gates of the client's own tree:
+-- a talent on row n needs 5 * n points already spent in its tab
+local function legal(steps, label)
+	local pos = {}
+	for _, n in ipairs(TREE) do if n.y < 10000 then pos[n.name] = n end end
+	local spent, ranks, total = { 0, 0, 0 }, {}, 0
+	for i, step in ipairs(steps) do
+		local n = pos[step.talent]
+		if not n then check(false, label .. ": unknown talent " .. step.talent) return 0 end
+		local tab = n.x < 4000 and 1 or (n.x < 8000 and 2 or 3)
+		local row = math.floor((n.y - 2130) / 600 + 0.5)
+		ranks[step.talent] = (ranks[step.talent] or 0) + 1
+		if spent[tab] < row * 5 then check(false, ("%s: step %d %s needs %d points in its tab, has %d"):format(label, i, step.talent, row * 5, spent[tab])) end
+		if ranks[step.talent] > n.max then check(false, label .. ": " .. step.talent .. " over its maximum rank") end
+		if step.talent == "Improved Mind Flay" and not ranks["Mind Flay"] then check(false, label .. ": Improved Mind Flay before Mind Flay") end
+		spent[tab] = spent[tab] + 1
+		total = total + 1
+	end
+	return total, spent
+end
+local _, _, adv = talentsFor({ level = 20, ranks = AT20 })
+local early = adv.Advice.talentPlan(adv.Data.builds.PRIEST, false)
+local n, tabs = legal(early, "early")
+check(n == 30 and tabs[1] == 16 and tabs[2] == 1 and tabs[3] == 13 and early[30].level == 39, "the early list is 30 legal points ending 16/1/13 at level 39")
+check(early[12].talent == "Shadow Focus" and early[12].level == 21 and early[13].talent == "Mind Flay" and early[13].level == 22, "Shadow Focus at 21 and Mind Flay at 22")
+local late = adv.Advice.talentPlan(adv.Data.builds.PRIEST, true)
+n, tabs = legal(late, "late")
+check(n == 51 and tabs[1] == 17 and tabs[2] == 0 and tabs[3] == 34 and late[51].level == 60 and late[31].talent == "Shadowform", "respec plus the late list is 51 legal points ending 17/0/34 at level 60")
+
+-- failure cases: no build for the class, tree unreadable, a renamed talent
+t = talentsFor({ level = 20, ranks = AT20, noTalents = true })
+check(has(t, "Unresolved: no active talent config"), "no talent config is unresolved\n" .. texts(t))
+t = talentsFor({ level = 20, ranks = AT20, dropTalent = "Mind Flay" })
+check(has(t, "bad|Build out of date: not in the talent tree: Mind Flay."), "a talent missing from the client marks the build out of date")
+t = talentsFor({ level = 8, ranks = {} })
+check(has(t, "Talents start at level 10."), "below level 10")
+_G.UnitClass = function() return "Hunter", "HUNTER", 3 end
+local hunterSnap = adv.Snapshot.take()
+check(has(adv.Advice.talents(hunterSnap), "No build for Hunter yet."), "a class without a build file says so")
+
+-- the level-up reminder in chat
+local _, _, la, lf = talentsFor({ level = 20, ranks = AT20, unspent = 0 })
+world.unspent = 1
+Stub.fire("PLAYER_LEVEL_UP", 21)
+Stub.time = Stub.time + 3
+Stub.runTimers()
+check(printed("Spend now: Shadow Focus (to 3/5)  (/la for more)"), "level up prints the point to spend")
+check(not lf:IsShown(), "and does not open the window")
+la.handleSlash("talents")
+check(printed("Next talent point (Shadow leveling: wand opening, respec at 40)"), "/la talents prints the section")
+-- a section whose file did not load is skipped, not shown as a failure
+la.Advice.talents = nil
+la.handleSlash("")
+check(not lf.body.text:find("failed", 1, true) and lf.body.text:find("Where to quest", 1, true), "a missing section is skipped")
 
 io.write(string.format("%d passed, %d failed\n", passed, failed))
 os.exit(failed == 0 and 0 or 1)

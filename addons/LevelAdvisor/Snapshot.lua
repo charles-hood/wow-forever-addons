@@ -107,6 +107,71 @@ local function readGear(snap)
 	end
 end
 
+-- Talents live on the Retail traits path on this client (the Classic talent
+-- calls are gone, and the spec grid call returned nothing). One tree holds
+-- all three tabs. Names come from node, then entry, then definition, then spell.
+local talentNames = {} -- nodeID -> { name, spellID }; these do not change in a session
+
+local function readTalents(snap)
+	local t = { byName = {} }
+	snap.talents = t
+	local classTalents, traits = _G.C_ClassTalents, _G.C_Traits
+	if type(classTalents) ~= "table" or type(traits) ~= "table" then
+		snap.unresolved.talents = "C_ClassTalents or C_Traits missing"
+		return
+	end
+	t.unspent = ns.one(_G.GetNumUnspentTalents)
+	local configID = ns.one(classTalents.GetActiveConfigID)
+	if type(configID) ~= "number" then
+		snap.unresolved.talents = "no active talent config"
+		return
+	end
+	local config = ns.one(traits.GetConfigInfo, configID)
+	local okT, treeIDs = pcall(function() return config.treeIDs end)
+	if not okT or type(treeIDs) ~= "table" then
+		snap.unresolved.talents = "talent config has no trees"
+		return
+	end
+	local spell = _G.C_Spell
+	for _, treeID in ipairs(treeIDs) do
+		local nodeIDs = ns.one(traits.GetTreeNodes, treeID)
+		for _, nodeID in ipairs(type(nodeIDs) == "table" and nodeIDs or {}) do
+			local node = ns.one(traits.GetNodeInfo, configID, nodeID)
+			local y = ns.field(node, "posY")
+			-- one node sits far off the grid (y 21300, a second "Holy
+			-- Specialization"); Theoretical: a placeholder, so it is skipped
+			if type(y) == "number" and y < 10000 then
+				local known = talentNames[nodeID]
+				if not known then
+					local okE, entryID = pcall(function() return (node.activeEntry and node.activeEntry.entryID) or node.entryIDs[1] end)
+					local entry = okE and ns.one(traits.GetEntryInfo, configID, entryID)
+					local def = ns.one(traits.GetDefinitionInfo, ns.field(entry, "definitionID"))
+					local spellID = ns.field(def, "spellID")
+					local name = spell and type(spellID) == "number" and ns.one(spell.GetSpellName, spellID)
+					if type(name) == "string" then
+						known = { name = name, spellID = spellID }
+						talentNames[nodeID] = known
+					end
+				end
+				if known then
+					local desc = spell and ns.one(spell.GetSpellDescription, known.spellID)
+					t.byName[known.name] = {
+						rank = ns.field(node, "currentRank") or 0,
+						max = ns.field(node, "maxRanks"),
+						canBuy = ns.field(node, "canPurchaseRank"),
+						x = ns.field(node, "posX"),
+						y = y,
+						desc = type(desc) == "string" and desc or nil,
+					}
+				end
+			end
+		end
+	end
+	if next(t.byName) == nil then
+		snap.unresolved.talents = "the talent tree has no readable nodes"
+	end
+end
+
 -- overrides lets an event hand in what it knows before the client catches up
 -- (PLAYER_LEVEL_UP fires before UnitLevel changes).
 function Snapshot.take(overrides)
@@ -125,9 +190,11 @@ function Snapshot.take(overrides)
 	readZone(snap)
 	readActivities(snap)
 	readGear(snap)
+	readTalents(snap)
 	return snap
 end
 
 function Snapshot.forget()
 	zoneCache, dungeonCache = nil, nil
+	talentNames = {}
 end
