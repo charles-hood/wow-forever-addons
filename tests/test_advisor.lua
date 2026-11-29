@@ -17,7 +17,7 @@ local function check(cond, msg)
 	end
 end
 
-local FILES = { "Core.lua", "Data/Zones.lua", "Data/Gear.lua", "Builds/DRUID.lua", "Builds/HUNTER.lua", "Builds/MAGE.lua", "Builds/PALADIN.lua", "Builds/PRIEST.lua", "Builds/ROGUE.lua", "Builds/SHAMAN.lua", "Builds/WARLOCK.lua", "Builds/WARRIOR.lua", "Snapshot.lua", "Advice/Talents.lua", "Advice/Zones.lua", "Advice/Dungeons.lua", "Advice/Quests.lua", "Advice/Gear.lua", "UI.lua" }
+local FILES = { "Core.lua", "Data/Zones.lua", "Data/Gear.lua", "Data/Dungeons.lua", "Builds/DRUID.lua", "Builds/HUNTER.lua", "Builds/MAGE.lua", "Builds/PALADIN.lua", "Builds/PRIEST.lua", "Builds/ROGUE.lua", "Builds/SHAMAN.lua", "Builds/WARLOCK.lua", "Builds/WARRIOR.lua", "Snapshot.lua", "Advice/Talents.lua", "Advice/Zones.lua", "Advice/Dungeons.lua", "Advice/Quests.lua", "Advice/Gear.lua", "UI.lua" }
 local TREE = dofile("tests/fixtures/priest_tree.lua")
 
 -- name, min, max, continent, category (116 zone, 2 dungeon, 118 battleground)
@@ -487,10 +487,10 @@ check(#ds.quests == 14 and ds.quests[1].zone == "Duskwood" and ds.quests[1].comp
 check(dn.dungeonFor("The Deadmines", ds.dungeons).name == "Deadmines" and dn.dungeonFor("Scarlet Monastery", ds.dungeons).name == "Scarlet Monastery - Graveyard" and dn.dungeonFor("Redridge Mountains", ds.dungeons) == nil, "log headers matched to dungeons, wings included")
 
 local d = dn.Advice.dungeons(ds)
-check(d.lines[1].text == "In range at level 20:" and d.lines[2].text == "  Deadmines (17 to 26): a good fit, 2 quests in your log" and d.lines[2].tone == "good", "the dungeon you hold quests for comes first\n" .. texts(d))
-check(has(d, "info|  Shadowfang Keep (20 to 30): on the hard side") and has(d, "warn|  Hall of Thanes (13 to 20): nearly outleveled"), "early and late dungeons are labelled")
-check(has(d, "head|Opening soon:") and has(d, "info|  Blackfathom Deeps at level 24"), "a dungeon opening within four levels is announced")
-check(has(d, "info|You hold 1 quest for Gnomeregan (29 to 38): too high for now."), "quests held for a dungeon far above are pointed out")
+check(d.lines[1].text == "In range at level 20:" and d.lines[2].text == "  Deadmines (17 to 26, Westfall): a good fit, 2 quests in your log" and d.lines[2].tone == "good", "the dungeon you hold quests for comes first\n" .. texts(d))
+check(has(d, "info|  Shadowfang Keep (20 to 30, Silverpine Forest, Horde territory): on the hard side") and has(d, "warn|  Hall of Thanes (13 to 20): nearly outleveled"), "early and late dungeons are labelled")
+check(has(d, "head|Opening soon:") and has(d, "info|  Blackfathom Deeps (24 to 32, Ashenvale) at level 24"), "a dungeon opening within four levels is announced")
+check(has(d, "info|You hold 1 quest for Gnomeregan (29 to 38, Dun Morogh): too high for now."), "quests held for a dungeon far above are pointed out")
 check(not has(d, "Scholomance") and not has(d, "Scarlet"), "dungeons far above with no quests are left out")
 
 local q = dn.Advice.quests(ds)
@@ -531,7 +531,7 @@ check(dframe.scroll.vscroll == 0, "and at the top")
 dn.handleSlash("")
 dn.handleSlash("quests")
 dn.handleSlash("dungeons")
-check(printed("Turn in (2): Raven Hill, The Hermit.") and printed("Deadmines (17 to 26): a good fit, 2 quests in your log"), "/la quests and /la dungeons print to chat")
+check(printed("Turn in (2): Raven Hill, The Hermit.") and printed("Deadmines (17 to 26, Westfall): a good fit, 2 quests in your log"), "/la quests and /la dungeons print to chat")
 
 io.write(string.format("%d passed, %d failed\n", passed, failed))
 os.exit(failed == 0 and 0 or 1)

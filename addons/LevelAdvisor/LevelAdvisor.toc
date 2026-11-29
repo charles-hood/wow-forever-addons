@@ -10,6 +10,7 @@
 Core.lua
 Data\Zones.lua
 Data\Gear.lua
+Data\Dungeons.lua
 Builds\DRUID.lua
 Builds\HUNTER.lua
 Builds\MAGE.lua

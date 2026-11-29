@@ -332,6 +332,10 @@ do
 		end,
 		GetPlayerMapPosition = function() return { GetXY = function() return 0.25, 0.5 end } end,
 	})
+	set("C_EncounterJournal", { GetDungeonEntrancesForMap = function(id)
+		if id == 1436 then return { { name = "The Deadmines", journalInstanceID = 63, position = { GetXY = function() return 0.42, 0.71 end } } } end
+		return {}
+	end })
 	set("C_SpecializationInfo", {
 		GetTalentInfo = function(q)
 			if q.specializationIndex == 3 and q.tier == 1 and q.column == 2 then
@@ -384,6 +388,7 @@ do
 	local lv = ForeverProbeDB.report.level
 	check(lv.player.level == 20 and lv.player.classFile == "PRIEST", "player level and class captured")
 	check(lv.player.x == 0.25 and lv.player.y == 0.5, "map position captured")
+	check(#lv.zones.entrances == 1 and lv.zones.entrances[1].name == "The Deadmines" and lv.zones.entrances[1].mapName == "Westfall" and lv.zones.entrances[1].x == 0.42, "dungeon entrances recorded with their zone and position")
 	check(lv.zones.topMapID == 947 and lv.zones.count == 3 and lv.zones.withLevels == 2, "zone tree walked and level ranges counted")
 	local shape = lv.talents.grid.shapes.tierColumn
 	check(shape.hits == 2, "two talents found through the tier and column query, got " .. tostring(shape.hits))

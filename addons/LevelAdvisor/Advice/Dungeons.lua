@@ -32,6 +32,26 @@ function ns.dungeonFor(header, dungeons)
 	return nil
 end
 
+-- Where the entrance is, and a warning when that zone belongs to the other
+-- faction (a long or dangerous trip).
+local function place(d, faction)
+	local k = key(d.name):gsub(" %- .*$", ""):gsub(" %(.*$", "")
+	local zone = ns.Data.dungeonZone and ns.Data.dungeonZone[k]
+	if not zone then
+		return nil
+	end
+	local side = ns.Data.zoneSide[zone]
+	if side and faction and side ~= faction then
+		return zone .. ", " .. side .. " territory"
+	end
+	return zone
+end
+
+local function describe(d, faction)
+	local where = place(d, faction)
+	return ("%s (%d to %d%s)"):format(d.name, d.min, d.max, where and (", " .. where) or "")
+end
+
 local function fit(d, level)
 	if level > d.max then
 		return "past", "outleveled"
@@ -107,7 +127,7 @@ function ns.Advice.dungeons(snap)
 	else
 		add("head", ("In range at level %d:"):format(level))
 		for _, e in ipairs(now) do
-			add(tones[e.band], ("  %s (%d to %d): %s%s"):format(e.d.name, e.d.min, e.d.max, e.words, quests(e.d)))
+			add(tones[e.band], ("  %s: %s%s"):format(describe(e.d, snap.faction), e.words, quests(e.d)))
 		end
 	end
 	local function byMin(a, b)
@@ -120,12 +140,12 @@ function ns.Advice.dungeons(snap)
 		table.sort(soon, byMin)
 		add("head", "Opening soon:")
 		for _, d in ipairs(soon) do
-			add("info", ("  %s at level %d%s"):format(d.name, d.min, quests(d)))
+			add("info", ("  %s at level %d%s"):format(describe(d, snap.faction), d.min, quests(d)))
 		end
 	end
 	table.sort(later, byMin)
 	for _, d in ipairs(later) do
-		add("info", ("You hold %d quest%s for %s (%d to %d): too high for now."):format(held[d.name], held[d.name] == 1 and "" or "s", d.name, d.min, d.max))
+		add("info", ("You hold %d quest%s for %s: too high for now."):format(held[d.name], held[d.name] == 1 and "" or "s", describe(d, snap.faction)))
 	end
 	return out
 end

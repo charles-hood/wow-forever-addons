@@ -317,6 +317,13 @@ def level_report(db, show_all):
         if has or show_all:
             print(f"  {str(m.get('min')):>4}-{str(m.get('max')):<4} {m.get('name')}  (map {m.get('mapID')}, type {m.get('mapType')}, parent {m.get('parentMapID')}){' ' + str(m.get('levelStatus')) if m.get('levelStatus') else ''}")
 
+    ents = seq(z.get("entrances"))
+    print(f"  dungeon entrances: {z.get('entranceStatus')} ({len(ents)})")
+    for e in ents:
+        x, y = e.get("x"), e.get("y")
+        at = f"{x * 100:.1f}, {y * 100:.1f}" if isinstance(x, (int, float)) and isinstance(y, (int, float)) else "?"
+        print(f"      {e.get('name')}: {e.get('mapName')} at {at} (journal {e.get('journalInstanceID')})")
+
     t = lv.get("talents") or {}
     section("talents")
     for k in ("unspent", "earnedPoint", "canUseUI", "currentSpec"):

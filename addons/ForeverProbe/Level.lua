@@ -137,7 +137,7 @@ end
 local MAP_KEYS = { "mapID", "name", "mapType", "parentMapID", "flags" }
 
 local function surveyZones(mapID)
-	local z = { maps = {} }
+	local z = { maps = {}, entrances = {} }
 	if type(mapID) ~= "number" then
 		z.status = "no player map"
 		return z
@@ -177,6 +177,21 @@ local function surveyZones(mapID)
 			m.min, m.max, m.petMin, m.petMax = lv.r1, lv.r2, lv.r3, lv.r4
 			if type(m.min) == "number" and m.min > 0 then
 				withLevels = withLevels + 1
+			end
+			-- where the dungeon entrances are: Theoretical, in the API dump only
+			local okE, eres = ask("C_EncounterJournal.GetDungeonEntrancesForMap", m.mapID)
+			z.entranceStatus = z.entranceStatus or okE
+			if type(eres[1]) == "table" then
+				for _, e in ipairs(eres[1]) do
+					local entrance = row(e, { "name", "description", "journalInstanceID", "areaPoiID", "atlasName" })
+					local pos = field(e, "position")
+					local okXY, x, y = pcall(function() return pos:GetXY() end)
+					if okXY then
+						entrance.x, entrance.y = plain(x), plain(y)
+					end
+					entrance.mapID, entrance.mapName = m.mapID, m.name
+					z.entrances[#z.entrances + 1] = entrance
+				end
 			end
 		end
 		z.maps[#z.maps + 1] = m
