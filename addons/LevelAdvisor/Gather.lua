@@ -13,10 +13,12 @@
 -- plain values, so they are tested without events. The listeners below only
 -- capture what must be read at event time.
 --
--- Theoretical until seen in game: that UNIT_SPELLCAST_SENT's second argument
--- is the node's name for a gather (other addons read it that way), that the
--- gathering spells are named "Mining" and "Herb Gathering", and the wording
--- of the "Requires" error.
+-- Confirmed in game 2026-11-28 (build 71139, Redridge): UNIT_SPELLCAST_SENT's
+-- second argument is the node's name ("Copper Vein", "Earthroot",
+-- "Mageroyal"); the gathering spells are named "Mining" and "Herb
+-- Gathering"; the skill has risen two seconds after the cast; a vein takes
+-- several strikes, each its own cast at the same map position.
+-- Theoretical still: the wording of the "Requires <profession> N" error.
 
 local ADDON, ns = ...
 
@@ -62,10 +64,17 @@ function Gather.record(db, obs)
 		return nil
 	end
 	local n = nodeRow(db, obs.node, obs.prof)
-	n.count = (n.count or 0) + 1
 	if type(obs.skill) == "number" and (type(n.minSkill) ~= "number" or obs.skill < n.minSkill) then
 		n.minSkill = obs.skill
 	end
+	-- a second strike on the same vein is the same node, not a new one
+	local recentList = store(db).recent
+	local last = recentList[#recentList]
+	if last and last.node == obs.node and type(obs.x) == "number" and last.x == obs.x and last.y == obs.y then
+		n.strikes = (n.strikes or 0) + 1
+		return n
+	end
+	n.count = (n.count or 0) + 1
 	if type(obs.zone) == "string" then
 		n.zones[obs.zone] = (n.zones[obs.zone] or 0) + 1
 	end

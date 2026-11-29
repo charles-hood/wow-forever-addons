@@ -176,12 +176,17 @@ only file that reads the client; `Advice/*.lua` are pure functions tested in
 - The Priest build was chosen by analysis (reasons in the file header). The
   other eight are the Finsemble model's routes as published, unchecked against
   the client; `/fp level` on a character of the class records its tree.
-- Phase 4 (gathering) is built and offline-tested, not yet seen in game:
-  `Data/Nodes.lua` (Classic Era skills and zones, all Theoretical),
-  `Advice/Gathering.lua`, and `Gather.lua`, which records real gathers into
-  `LevelAdvisorDB.gather` and overrides the table. Unproven in game: that
-  `UNIT_SPELLCAST_SENT` carries the node name, the spell names "Mining" and
-  "Herb Gathering", and the "Requires Mining N" error text.
+- Phase 4 (gathering) confirmed in game 2026-11-28 (session 6, zero errors):
+  `Gather.lua` recorded Earthroot, Mageroyal and Copper Vein in Redridge with
+  skill, position and skill-ups into `LevelAdvisorDB.gather`.
+  `UNIT_SPELLCAST_SENT` carries the node name as its second argument; the
+  gathering spells are named "Mining" and "Herb Gathering"; a vein takes
+  several strikes, each a separate cast at the same position. Earthroot
+  (listed 15) still gave a point at 50 and Copper Vein at 43 to 45, consistent
+  with the Classic colour bands. `Data/Nodes.lua` is otherwise still Classic
+  Era values. Unproven: the "Requires Mining N" error text.
+- The window has tabs; `/la <section>` opens it on that tab, `/la <section>
+  chat` prints instead. Tabs are offline-tested only.
 
 ## Conventions and client facts adopted 2026-10-24
 
