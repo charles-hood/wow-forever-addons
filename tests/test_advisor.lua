@@ -272,8 +272,10 @@ ns.handleSlash("")
 -- position is saved as scalars and restored
 frame.scripts.OnDragStop(frame)
 check(type(LevelAdvisorDB.pos) == "table" and LevelAdvisorDB.pos[1] == "TOPLEFT" and LevelAdvisorDB.pos[2] == 40, "position saved")
-local _, frame2 = startSession({ pos = { "TOPLEFT", 40, -60 } })
+local ns2, frame2 = startSession({ pos = { "TOPLEFT", 40, -60 } })
 check(frame2.points[1][1] == "TOPLEFT" and frame2.points[1][4] == 40, "position restored")
+ns2.handleSlash("reset")
+check(LevelAdvisorDB.pos == nil and frame2.points[1][1] == "TOPLEFT" and frame2.points[1][4] == 30 and frame2.points[1][5] == -110, "/la reset returns the window to the upper left")
 
 ------------------------------------------------------------------
 -- B. other characters and failure cases
@@ -587,11 +589,11 @@ world.quests = QUESTS
 dn, dframe = startSession(nil)
 dframe.body.GetStringHeight = function() return 900 end
 dn.handleSlash("")
-check(dframe.scroll.height == 560 and dframe.content.height == 900 and dframe.hint.text:find("mouse wheel", 1, true), "tall advice is capped and the hint says to scroll")
+check(dframe.scroll.height == 440 and dframe.content.height == 900 and dframe.hint.text:find("mouse wheel", 1, true), "tall advice is capped and the hint says to scroll")
 dframe.scroll.scripts.OnMouseWheel(dframe.scroll, -1)
 check(dframe.scroll.vscroll == 60, "wheel down scrolls, got " .. tostring(dframe.scroll.vscroll))
 for _ = 1, 20 do dframe.scroll.scripts.OnMouseWheel(dframe.scroll, -1) end
-check(dframe.scroll.vscroll == 340, "scrolling stops at the end, got " .. tostring(dframe.scroll.vscroll))
+check(dframe.scroll.vscroll == 460, "scrolling stops at the end, got " .. tostring(dframe.scroll.vscroll))
 dframe.scroll.scripts.OnMouseWheel(dframe.scroll, 20)
 check(dframe.scroll.vscroll == 0, "and at the top")
 dn.handleSlash("")

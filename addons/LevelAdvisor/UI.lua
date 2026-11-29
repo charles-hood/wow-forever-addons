@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 
 local WIDTH, PAD = 440, 12
-local MAX_BODY = 560 -- taller advice scrolls with the mouse wheel
+local MAX_BODY = 440 -- taller advice scrolls with the mouse wheel
 local WHEEL_STEP = 60
 local COLORS = { good = "66dd66", warn = "ffcc44", bad = "ff6655", info = "bbbbbb", head = "ffffff", title = "33ff99" }
 
@@ -88,6 +88,17 @@ local function validPosition(pos)
 	return type(pos) == "table" and type(pos[1]) == "string" and type(pos[2]) == "number" and type(pos[3]) == "number"
 end
 
+-- The default spot is the upper left, clear of the middle of the screen
+-- where the player and target frames sit. A dragged position is kept.
+function ns.placeWindow()
+	frame:ClearAllPoints()
+	if validPosition(ns.db.pos) then
+		frame:SetPoint(ns.db.pos[1], UIParent, ns.db.pos[1], ns.db.pos[2], ns.db.pos[3])
+	else
+		frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 30, -110)
+	end
+end
+
 local function buildFrame()
 	frame = CreateFrame("Frame", "LevelAdvisorFrame", UIParent)
 	frame:SetSize(WIDTH, 300)
@@ -146,11 +157,7 @@ local function buildFrame()
 	frame.body:SetJustifyH("LEFT")
 	frame.body:SetJustifyV("TOP")
 	frame.body:SetWordWrap(true)
-	if validPosition(ns.db.pos) then
-		frame:SetPoint(ns.db.pos[1], UIParent, ns.db.pos[1], ns.db.pos[2], ns.db.pos[3])
-	else
-		frame:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
-	end
+	ns.placeWindow()
 	-- Escape closes it, the way Blizzard's own panels do
 	if type(_G.UISpecialFrames) == "table" then
 		table.insert(_G.UISpecialFrames, "LevelAdvisorFrame")
@@ -229,6 +236,7 @@ local function help()
 	print("  /la gather     the window on where your gathering skills still go up")
 	print("  /la gear       the window on which slots need an upgrade")
 	print("  add \"chat\" to print a section in chat instead: /la gear chat")
+	print("  /la reset      put the window back in the upper left (drag it to move it)")
 end
 
 local function handle(msg)
@@ -242,6 +250,10 @@ local function handle(msg)
 	end
 	if cmd == "" then
 		toggle()
+	elseif cmd == "reset" then
+		ns.db.pos = nil
+		ns.placeWindow()
+		ns.say("window back in the upper left")
 	elseif not isTab then
 		help()
 	elseif how == "chat" and cmd ~= "all" then
