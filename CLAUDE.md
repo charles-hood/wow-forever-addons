@@ -171,8 +171,10 @@ only file that reads the client; `Advice/*.lua` are pure functions tested in
 - Confirmed in game 2026-11-28 (build 71139, session 4, zero Lua errors): all
   five sections draw, the mouse wheel scrolls the window, the talent
   description comes from `C_Spell.GetSpellDescription`, and the advice logged
-  through ForeverProbe matches the offline tests. Not yet seen: the level-up
-  chat line, and any class other than Priest.
+  through ForeverProbe matches the offline tests. At level 21 the talent tab
+  said "Spend now: Shadow Focus (to 3/5)" and, once spent, "No points to
+  spend" (after the unspent-count fix). Not yet seen: the level-up chat line
+  (next chance is 22), and any class other than Priest above level 9.
 - `C_EncounterJournal.GetDungeonEntrancesForMap` answers an empty list for all
   56 maps, so dungeon locations stay in `Data/Dungeons.lua` (Classic Era
   geography, Theoretical).
