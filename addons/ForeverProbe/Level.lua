@@ -577,3 +577,51 @@ function probe.levelSurvey()
 	ns.print("level survey stored; /reload or log out to write it, then scripts/read-probe.py --level")
 	return level
 end
+
+------------------------------------------------------------------------
+-- which Edit Mode layout is active
+------------------------------------------------------------------------
+-- On 2026-11-28 the active layout went from Modern to Classic with no
+-- addon involved and nothing in the client's files to show why. This logs
+-- the active layout and the Forever experience preset at every login and
+-- whenever the client says the layouts changed, so the next time there is a
+-- record of when it flipped and on which character.
+-- Theoretical: C_EditMode.GetLayouts() returning { activeLayout = index,
+-- layouts = { custom ones } }, with presets numbered first (Retail: 1 Modern,
+-- 2 Classic), and the EDIT_MODE_LAYOUTS_UPDATED event.
+local lastLayout
+local function noteLayout(why)
+	local status, res = ask("C_EditMode.GetLayouts")
+	local active = plain(field(res[1], "activeLayout"))
+	local custom = field(res[1], "layouts")
+	local customCount = type(custom) == "table" and #custom or nil
+	local preset = returnsOf("C_GameRules.GetForeverExperiencePreset").r1
+	local text = ns.fmt("edit mode (%s): GetLayouts %s, active layout %s, %s custom layouts, experience preset %s, character %s",
+		why, status, active, customCount, preset, returnsOf("UnitName", "player").r1)
+	local key = ns.str(active) .. "/" .. ns.str(preset)
+	if lastLayout ~= nil and lastLayout ~= key then
+		ns.warn(SRC, "%s (CHANGED from %s)", text, lastLayout)
+	else
+		ns.info(SRC, "%s", text)
+	end
+	lastLayout = key
+	local d = _G.ForeverProbeDB
+	if type(d) == "table" then
+		-- survives the session, so a change between characters shows up too
+		if d.lastLayout ~= nil and d.lastLayout ~= key and why == "login" then
+			ns.warn(SRC, "active layout or preset differs from the last session: was %s, now %s", d.lastLayout, key)
+		end
+		d.lastLayout = key
+	end
+end
+probe.noteLayout = noteLayout
+
+local layoutFrame = CreateFrame("Frame")
+ns.safeRegister(layoutFrame, "PLAYER_ENTERING_WORLD", SRC)
+ns.safeRegister(layoutFrame, "EDIT_MODE_LAYOUTS_UPDATED", SRC)
+layoutFrame:SetScript("OnEvent", function(_, event)
+	local ok, err = pcall(noteLayout, event == "PLAYER_ENTERING_WORLD" and "login" or "layouts updated")
+	if not ok then
+		ns.warn(SRC, "layout note failed: %s", err)
+	end
+end)

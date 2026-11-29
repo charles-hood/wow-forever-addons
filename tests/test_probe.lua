@@ -404,6 +404,14 @@ do
 	check(#lv.quests.log == 2 and lv.quests.log[2].difficulty == 21 and lv.quests.completedCount == 3, "quest log captured")
 	check(lv.questLines and #lv.questLines.rows == 1 and lv.questLines.rows[1].questLineName == "The Missing Diplomat", "quest lines read after the delay")
 	check(logContains("zones: ok (3 maps, 2 with a level range)"), "survey summary logged")
+	-- the Edit Mode layout is logged at login and flagged when it changes
+	check(logContains("edit mode (login): GetLayouts missing"), "a missing layout call is logged, not raised")
+	set("C_EditMode", { GetLayouts = function() return { activeLayout = 1, layouts = {} } end })
+	fp.probe.noteLayout("login")
+	check(logContains("active layout 1, 0 custom layouts") and ForeverProbeDB.lastLayout == "1/nil", "the active layout is recorded")
+	_G.C_EditMode.GetLayouts = function() return { activeLayout = 2, layouts = {} } end
+	Stub.fire("EDIT_MODE_LAYOUTS_UPDATED")
+	check(logContains("active layout 2") and logContains("(CHANGED from 1/nil)"), "a change of layout is flagged")
 	-- nothing but scalars may reach the saved table
 	local function scalarsOnly(v, depth)
 		if depth > 12 then return false end
