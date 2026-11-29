@@ -156,6 +156,11 @@ function ns.Advice.talents(snap)
 	if stage == "early" and build.respecLevel then
 		add("info", ("At level %d: respec, %s."):format(build.respecLevel, build.respecSummary))
 	end
+	for _, note in ipairs(build.notes or {}) do
+		if level >= note.from and level <= note.to then
+			add("info", note.text)
+		end
+	end
 	if build.source then
 		add("info", "Source: " .. build.source .. ".")
 	end

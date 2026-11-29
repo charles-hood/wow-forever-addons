@@ -306,16 +306,16 @@ check(count == 52, "52 talents read (53 nodes less the off-grid placeholder), go
 check(tsnap.talents.byName["Spirit Tap"].rank == 5 and tsnap.talents.byName["Shadowform"].max == 1, "ranks and maximums read")
 check(has(t, "good|No points to spend.") and has(t, "info|At level 21: Shadow Focus (to 3/5)"), "next point named for level 21\n" .. texts(t))
 check(has(t, "info|  Reduces your target's chance to resist your Shadow spells."), "the talent's description is shown when the client has one")
-check(has(t, "info|Then: 22 Mind Flay, 23 Power in Light, 24 Power in Light."), "the following picks are previewed")
-check(has(t, "info|At level 40: respec, all 31 points into Shadow for Shadowform."), "the respec is announced")
-check(not has(t, "Off the build"), "an on-build character has nothing off the build")
+check(has(t, "info|Then: 22 Shadow Reach, 23 Shadow Reach, 24 Mind Flay."), "the following picks are previewed")
+check(not has(t, "respec") and not has(t, "Off the build"), "no respec in this build, and nothing off it")
+check(has(t, "info|Source: DoubleZug's guide"), "the source is stated")
 
 -- level 21 with the point waiting
 t = talentsFor({ level = 21, ranks = AT20, unspent = 1 })
 check(t.lines[1].tone == "warn" and t.lines[1].text == "Spend now: Shadow Focus (to 3/5)", "the point to spend comes first: " .. t.lines[1].text)
 -- two points banked: both named, in order
 t = talentsFor({ level = 22, ranks = AT20, unspent = 2 })
-check(t.lines[1].text == "Spend now: Shadow Focus (to 3/5)" and t.lines[2].text == "Spend now: Mind Flay (to 1/1)", "two banked points are both named")
+check(t.lines[1].text == "Spend now: Shadow Focus (to 3/5)" and t.lines[2].text == "Spend now: Shadow Reach (to 1/2)", "two banked points are both named")
 -- the client disagrees about purchasability
 t = talentsFor({ level = 21, ranks = AT20, unspent = 1, cannotBuy = "Shadow Focus" })
 check(has(t, "bad|The client says that talent cannot be bought yet"), "a pick the client refuses is flagged")
@@ -323,22 +323,13 @@ check(has(t, "bad|The client says that talent cannot be bought yet"), "a pick th
 local off = { ["Wand Specialization"] = 2, ["Spirit Tap"] = 5, ["Improved Shadow Word: Pain"] = 2, ["Shadow Focus"] = 1, ["Blackout"] = 1 }
 t = talentsFor({ level = 20, ranks = off, unspent = 0 })
 check(has(t, "info|The build expected Shadow Focus (to 2/5) by level 20: your points went elsewhere.") and has(t, "info|Off the build: Blackout 1."), "off-build points are reported\n" .. texts(t))
-
--- level 40 before the respec, then after it
-local at39 = { ["Wand Specialization"] = 2, ["Spirit Tap"] = 5, ["Improved Shadow Word: Pain"] = 2, ["Shadow Focus"] = 3, ["Mind Flay"] = 1,
-	["Power in Light"] = 3, ["Holy Precision"] = 1, ["Mental Strength"] = 4, ["Meditation"] = 3, ["Twilight Focus"] = 1, ["Mental Agility"] = 1,
-	["Inner Focus"] = 1, ["Improved Mind Flay"] = 2, ["Twin Disciplines"] = 1 }
+-- the optional respec is mentioned around 40 only
+local at39 = { ["Wand Specialization"] = 2, ["Spirit Tap"] = 5, ["Improved Shadow Word: Pain"] = 2, ["Shadow Focus"] = 5, ["Shadow Reach"] = 2, ["Mind Flay"] = 1,
+	["Improved Mind Flay"] = 2, ["Vampiric Embrace"] = 1, ["Shadow Weaving"] = 3, ["Silence"] = 1, ["Devouring Contagion"] = 2, ["Improved Mind Blast"] = 1, ["Darkness"] = 3 }
 t = talentsFor({ level = 39, ranks = at39, unspent = 0 })
-check(has(t, "good|The build is complete.") and has(t, "At level 40: respec"), "level 39 with the early build finished\n" .. texts(t))
-t = talentsFor({ level = 40, ranks = at39, unspent = 1 })
-check(t.lines[1].text == "Respec at a class trainer: all 31 points into Shadow for Shadowform." and has(t, "In this order: Spirit Tap 5, Shadow Focus 4, Blackout 1,"), "level 40 says respec\n" .. texts(t))
-local at40 = { ["Spirit Tap"] = 5, ["Shadow Focus"] = 4, ["Blackout"] = 1, ["Improved Shadow Word: Pain"] = 2, ["Improved Mind Blast"] = 1, ["Mind Flay"] = 1,
-	["Improved Mind Flay"] = 2, ["Shadow Weaving"] = 3, ["Dark Inspiration"] = 3, ["Vampiric Embrace"] = 1, ["Devouring Contagion"] = 2, ["Darkness"] = 5, ["Shadowform"] = 1 }
-t = talentsFor({ level = 41, ranks = at40, unspent = 1 })
-check(t.lines[1].text == "Spend now: Wand Specialization (to 1/2)" and has(t, "Then: 42 Twin Disciplines, 43 Twin Disciplines, 44 Wand Specialization."), "after the respec the late list takes over\n" .. texts(t))
-check(not has(t, "respec"), "and the respec is no longer mentioned")
+check(has(t, "info|At level 40: Darkness (to 4/5)") and has(t, "info|Optional at 40: pay for a respec that drops Wand Specialization"), "the optional respec note appears near 40\n" .. texts(t))
 
--- every stage of the build passes the tier gates of the client's own tree:
+-- the whole route passes the tier gates of the client's own tree:
 -- a talent on row n needs 5 * n points already spent in its tab
 local function legal(steps, label)
 	local pos = {}
@@ -353,19 +344,33 @@ local function legal(steps, label)
 		if spent[tab] < row * 5 then check(false, ("%s: step %d %s needs %d points in its tab, has %d"):format(label, i, step.talent, row * 5, spent[tab])) end
 		if ranks[step.talent] > n.max then check(false, label .. ": " .. step.talent .. " over its maximum rank") end
 		if step.talent == "Improved Mind Flay" and not ranks["Mind Flay"] then check(false, label .. ": Improved Mind Flay before Mind Flay") end
+		if step.talent == "Shadowform" and not ranks["Vampiric Embrace"] then check(false, label .. ": Shadowform before Vampiric Embrace") end
 		spent[tab] = spent[tab] + 1
 		total = total + 1
 	end
 	return total, spent
 end
 local _, _, adv = talentsFor({ level = 20, ranks = AT20 })
-local early = adv.Advice.talentPlan(adv.Data.builds.PRIEST, false)
-local n, tabs = legal(early, "early")
-check(n == 30 and tabs[1] == 16 and tabs[2] == 1 and tabs[3] == 13 and early[30].level == 39, "the early list is 30 legal points ending 16/1/13 at level 39")
-check(early[12].talent == "Shadow Focus" and early[12].level == 21 and early[13].talent == "Mind Flay" and early[13].level == 22, "Shadow Focus at 21 and Mind Flay at 22")
-local late = adv.Advice.talentPlan(adv.Data.builds.PRIEST, true)
-n, tabs = legal(late, "late")
-check(n == 51 and tabs[1] == 17 and tabs[2] == 0 and tabs[3] == 34 and late[51].level == 60 and late[31].talent == "Shadowform", "respec plus the late list is 51 legal points ending 17/0/34 at level 60")
+local route = adv.Advice.talentPlan(adv.Data.builds.PRIEST, false)
+local n, tabs = legal(route, "priest")
+check(n == 51 and tabs[1] == 17 and tabs[2] == 3 and tabs[3] == 31 and route[51].level == 60, "the route is 51 legal points ending 17/3/31 at level 60")
+check(route[12].talent == "Shadow Focus" and route[12].level == 21 and route[33].talent == "Shadowform" and route[33].level == 42, "Shadow Focus at 21 and Shadowform at 42 with no respec")
+
+-- a build with a respec still works (no shipped build has one now)
+local RESPEC = { name = "test", firstLevel = 10, respecLevel = 40, respecMarker = "Shadowform", respecSummary = "all in",
+	early = { { "Spirit Tap", 5 } }, respec = { { "Spirit Tap", 5 }, { "Shadowform", 1 } }, late = { { "Darkness", 2 } } }
+adv.Data.builds.TESTCLASS = RESPEC
+local function fake(level, ranks, unspent)
+	local byName = {}
+	for _, name in ipairs({ "Spirit Tap", "Shadowform", "Darkness" }) do byName[name] = { rank = ranks[name] or 0, max = 5 } end
+	return { level = level, classFile = "TESTCLASS", className = "Test", unresolved = {}, talents = { unspent = unspent, byName = byName } }
+end
+t = adv.Advice.talents(fake(20, { ["Spirit Tap"] = 5 }, 0))
+check(has(t, "good|The build is complete.") and has(t, "info|At level 40: respec, all in."), "a respec build announces the respec\n" .. texts(t))
+t = adv.Advice.talents(fake(40, { ["Spirit Tap"] = 5 }, 1))
+check(t.lines[1].text == "Respec at a class trainer: all in." and has(t, "In this order: Spirit Tap 5, Shadowform 1."), "and says respec at the level\n" .. texts(t))
+t = adv.Advice.talents(fake(41, { ["Spirit Tap"] = 5, ["Shadowform"] = 1 }, 1))
+check(t.lines[1].text == "Spend now: Darkness (to 1/5)", "and moves to the late list after it\n" .. texts(t))
 
 -- failure cases: no build for the class, tree unreadable, a renamed talent
 t = talentsFor({ level = 20, ranks = AT20, noTalents = true })
@@ -380,8 +385,8 @@ check(has(adv.Advice.talents({ level = 20, classFile = "MONK", className = "Monk
 local expectTo = { DRUID = 39, HUNTER = 60, MAGE = 60, PALADIN = 39, PRIEST = 60, ROGUE = 60, SHAMAN = 60, WARLOCK = 60, WARRIOR = 39 }
 for class, to in pairs(expectTo) do
 	local b = adv.Data.builds[class]
-	check(b ~= nil and b.publishedTo == to and type(b.source) == "string", class .. " build present, published to " .. to)
-	if b and not b.respecLevel then
+	check(b ~= nil and b.publishedTo == to and type(b.source) == "string" and b.respecLevel == nil, class .. " build present, published to " .. to)
+	if b then
 		local steps = adv.Advice.talentPlan(b, false)
 		check(#steps == to - 9 and steps[1].level == 10 and steps[#steps].level == to, class .. " has one point per level from 10 to " .. to .. ", got " .. #steps)
 	end
@@ -421,7 +426,7 @@ Stub.runTimers()
 check(printed("Spend now: Shadow Focus (to 3/5)  (/la for more)"), "level up prints the point to spend")
 check(not lf:IsShown(), "and does not open the window")
 la.handleSlash("talents")
-check(printed("Next talent point (Shadow leveling: wand opening, respec at 40)"), "/la talents prints the section")
+check(printed("Next talent point (Shadow leveling: wand opening, Shadowform at 42, no respec)"), "/la talents prints the section")
 -- a section whose file did not load is skipped, not shown as a failure
 la.Advice.talents = nil
 la.handleSlash("")
