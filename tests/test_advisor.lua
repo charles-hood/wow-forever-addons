@@ -530,10 +530,33 @@ check(has(t, "info|This route is published to level 39 only; nothing to recommen
 
 -- the level-up reminder in chat
 local _, _, la, lf = talentsFor({ level = 20, ranks = AT20, unspent = 0 })
+local banners, errorLines = {}, {}
+_G.ChatTypeInfo = { RAID_WARNING = { r = 1, g = 0.3, b = 0 } }
+_G.RaidWarningFrame = {}
+_G.RaidNotice_AddMessage = function(_, text) banners[#banners + 1] = text end
+_G.UIErrorsFrame = { AddMessage = function(_, text) errorLines[#errorLines + 1] = text end }
 Stub.fire("PLAYER_LEVEL_UP", 21) -- the client's unspent count stays 0, as it did in game
 Stub.time = Stub.time + 3
 Stub.runTimers()
 check(printed("Spend now: Shadow Focus (to 3/5)  (/la for more)"), "level up prints the point to spend")
+check(#banners == 1 and banners[1] == "Talent point: Shadow Focus (to 3/5)" and #errorLines == 0, "and flashes it across the middle of the screen: " .. tostring(banners[1]))
+-- without the banner the error line is used; with neither nothing breaks
+_G.RaidNotice_AddMessage = nil
+la.handleSlash("flash")
+check(#errorLines == 1 and errorLines[1] == "Talent point: Shadow Focus (to 3/5)", "the error line is the fallback")
+_G.UIErrorsFrame = nil
+la.handleSlash("flash")
+check(#errorLines == 1, "with no way to flash, nothing is raised")
+-- nothing to spend: silent on level up, but /la flash still shows the line
+world.ranks = { ["Wand Specialization"] = 2, ["Spirit Tap"] = 5, ["Improved Shadow Word: Pain"] = 2, ["Shadow Focus"] = 3 }
+_G.UIErrorsFrame = { AddMessage = function(_, text) errorLines[#errorLines + 1] = text end }
+world.level = 21
+la.Snapshot.forget()
+check(la.announceTalent(false) == nil and #errorLines == 1, "no point to spend, no flash on level up")
+la.handleSlash("flash")
+check(errorLines[2] == "No points to spend.", "/la flash shows the line either way: " .. tostring(errorLines[2]))
+world.ranks, world.level = AT20, 20
+_G.ChatTypeInfo, _G.RaidWarningFrame, _G.UIErrorsFrame = nil, nil, nil
 check(not lf:IsShown(), "and does not open the window")
 la.handleSlash("talents chat")
 check(printed("Next talent point (Shadow leveling: wand opening, Shadowform at 42, no respec)"), "/la talents prints the section")

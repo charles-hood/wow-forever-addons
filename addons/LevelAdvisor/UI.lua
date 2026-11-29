@@ -225,6 +225,43 @@ local function printSection(key)
 	record(sections, snap, "chat " .. key)
 end
 
+-- A line across the middle of the screen for a few seconds: the raid
+-- warning banner when the client has it, the red error line otherwise.
+-- Theoretical until seen in game: both are Blizzard UI globals in the API
+-- list, called here the way Retail addons call them.
+local function flash(text)
+	local notice, warning = _G.RaidNotice_AddMessage, _G.RaidWarningFrame
+	local color = type(_G.ChatTypeInfo) == "table" and _G.ChatTypeInfo["RAID_WARNING"] or nil
+	if type(notice) == "function" and warning and color and pcall(notice, warning, text, color) then
+		return "banner"
+	end
+	local errors = _G.UIErrorsFrame
+	if errors and type(errors.AddMessage) == "function" and pcall(errors.AddMessage, errors, text, 1, 0.82, 0) then
+		return "error line"
+	end
+	return nil
+end
+
+-- Announce the talent point to spend. On level up it speaks only when there
+-- is one; asked for by hand (/la flash) it always shows the first line.
+function ns.announceTalent(always)
+	local section = build("talents")[1]
+	local first = section and section.lines[1]
+	if not first then
+		return nil
+	end
+	if first.text:find("^Spend now") then
+		local text = first.text:gsub("^Spend now", "Talent point")
+		ns.say(first.text .. "  (/la for more)")
+		ns.record("announced: %s via %s", text, tostring(flash(text)))
+		return text
+	elseif always then
+		ns.record("announced: %s via %s", first.text, tostring(flash(first.text)))
+		return first.text
+	end
+	return nil
+end
+
 local function help()
 	ns.say("leveling advice for this character")
 	print("  /la            open or close the window (click a tab for one section)")
@@ -237,6 +274,7 @@ local function help()
 	print("  /la gear       the window on which slots need an upgrade")
 	print("  add \"chat\" to print a section in chat instead: /la gear chat")
 	print("  /la reset      put the window back in the upper left (drag it to move it)")
+	print("  /la flash      show the talent line across the middle of the screen, as on level up")
 end
 
 local function handle(msg)
@@ -250,6 +288,8 @@ local function handle(msg)
 	end
 	if cmd == "" then
 		toggle()
+	elseif cmd == "flash" then
+		ns.announceTalent(true)
 	elseif cmd == "reset" then
 		ns.db.pos = nil
 		ns.placeWindow()
@@ -307,15 +347,9 @@ events:SetScript("OnEvent", function(_, event, arg1)
 			pendingLevel = arg1
 		end
 		scheduleRefresh("level up")
-		-- one chat line naming the point to spend, once the client has granted it
+		-- the point to spend, in chat and across the middle of the screen
 		C_Timer.After(2, function()
-			local ok, err = pcall(function()
-				local section = build("talents")[1]
-				local first = section and section.lines[1]
-				if first and first.text:find("^Spend now") then
-					ns.say(first.text .. "  (/la for more)")
-				end
-			end)
+			local ok, err = pcall(ns.announceTalent, false)
 			if not ok then
 				ns.record("level-up reminder failed: %s", tostring(err))
 			end
